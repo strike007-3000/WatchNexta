@@ -1,0 +1,184 @@
+import { useEffect, useRef, useState } from 'react'
+import { parseImdbCsv } from '../lib/csv'
+import { enrichShow, img, pool, probeTmdb, tmdbDetails, type Tmdb } from '../lib/enrich'
+import type { Library, Show } from '../lib/types'
+import { ask, PRESETS, presetOf, type AiSettings } from '../services/aiRecommender'
+
+export interface Settings { tmdbToken?: string; region: string; ai: AiSettings }
+
+const Btn = ({ primary, ...p }: React.ButtonHTMLAttributes<HTMLButtonElement> & { primary?: boolean }) => (
+  <button {...p} className={`min-h-11 rounded-full px-5 text-sm font-medium transition active:scale-[0.97] disabled:opacity-40 ${primary ? 'amb-bg text-ink hover:brightness-110' : 'bg-paper/8 ring-1 ring-line hover:bg-paper/15'} ${p.className ?? ''}`} />
+)
+const Field = ({ label, hint, children }: { label: string; hint?: React.ReactNode; children: React.ReactNode }) => (
+  <label className="block space-y-1.5"><span className="eyebrow">{label}</span>{children}{hint && <span className="block text-xs text-dim">{hint}</span>}</label>
+)
+const input = 'w-full min-h-11 rounded-xl bg-ink/70 px-3.5 text-[15px] ring-1 ring-line placeholder:text-dim/60 focus:outline-none focus:ring-2 focus:ring-cue'
+
+/* ------------------------------------------------------------------ Import */
+
+export function ImportPanel({ tmdb, region, onDone }: { tmdb: Tmdb | null; region: string; onDone: (lib: Library) => void }) {
+  const [progress, setProgress] = useState<{ done: number; total: number } | null>(null)
+  const [err, setErr] = useState('')
+  const [over, setOver] = useState(false)
+
+  async function run(texts: string[]) {
+    setErr('')
+    const shows = parseImdbCsv(texts)
+    if (!shows.length) return setErr('No TV series found. On IMDb open your list, choose Export, then drop the CSV here. Movies are skipped.')
+    setProgress({ done: 0, total: shows.length })
+    const genreMap = tmdb ? await probeTmdb(tmdb) : null
+    const out = await pool(shows, genreMap ? 6 : 2, s => enrichShow(s, { tmdb: tmdb ?? undefined, genreMap, region }), done => setProgress({ done, total: shows.length }))
+    onDone({ generatedAt: new Date().toISOString(), region, source: genreMap ? 'tmdb' : 'tvmaze', shows: out })
+    setProgress(null)
+  }
+  const files = async (fl: FileList | null) => fl?.length && run(await Promise.all([...fl].map(f => f.text())))
+
+  return (
+    <div className="space-y-6 p-6 md:p-8">
+      <header className="pr-10">
+        <h2 className="display text-5xl">Bring your history</h2>
+        <p className="mt-3 text-[15px] text-paper/75">Export any IMDb list (watch history, watchlist or ratings) as CSV and drop it here. Several files merge into one library. Your file is read in this browser and never uploaded.</p>
+      </header>
+
+      {progress ? (
+        <div className="space-y-3 rounded-2xl bg-paper/5 p-6 ring-1 ring-line" role="status">
+          <p className="text-sm">Fetching posters and recommendations… <span className="num amb-text">{progress.done}/{progress.total}</span></p>
+          <div className="h-1.5 overflow-hidden rounded-full bg-paper/10"><div className="h-full amb-bg transition-[width]" style={{ width: `${(progress.done / progress.total) * 100}%` }} /></div>
+        </div>
+      ) : (
+        <label onDragOver={e => { e.preventDefault(); setOver(true) }} onDragLeave={() => setOver(false)} onDrop={e => { e.preventDefault(); setOver(false); files(e.dataTransfer.files) }}
+          className={`grid min-h-48 cursor-pointer place-items-center rounded-2xl border-2 border-dashed p-6 text-center transition ${over ? 'border-cue bg-cue/10' : 'border-line hover:border-paper/30 hover:bg-paper/5'}`}>
+          <input type="file" accept=".csv,text/csv" multiple className="sr-only" onChange={e => files(e.target.files)} />
+          <span><span className="display block text-3xl">Drop CSV files</span><span className="mt-1 block text-sm text-dim">or tap to choose</span></span>
+        </label>
+      )}
+      {err && <p role="alert" className="text-sm text-cut">{err}</p>}
+
+      <div className="flex flex-wrap items-center gap-3">
+        <Btn disabled={!!progress} onClick={async () => run([await (await fetch('/sample.csv')).text()])}>Try with sample shows</Btn>
+        {!tmdb && <span className="text-xs text-dim">No TMDB access: posters come from TVmaze and recommendations are off.</span>}
+      </div>
+      <p className="text-xs text-dim">Where to export: imdb.com → your profile → Watch history (or Your lists) → ⋯ → Export.</p>
+    </div>
+  )
+}
+
+/* ------------------------------------------------------------------ Add a show */
+
+interface Hit { key: string; title: string; year?: number; poster?: string; load: () => Promise<Show> }
+
+export function AddShow({ tmdb, region, owned, onAdd }: { tmdb: Tmdb | null; region: string; owned: Set<string>; onAdd: (s: Show) => void }) {
+  const [q, setQ] = useState('')
+  const [hits, setHits] = useState<Hit[]>([])
+  const [busy, setBusy] = useState<string>()
+  const ref = useRef<HTMLInputElement>(null)
+  useEffect(() => ref.current?.focus(), [])
+
+  useEffect(() => {
+    if (q.trim().length < 2) return setHits([])
+    const t = setTimeout(async () => {
+      try {
+        if (tmdb) {
+          const { results } = await tmdb(`/search/tv?query=${encodeURIComponent(q)}`)
+          setHits(results.slice(0, 12).map((r: any): Hit => ({
+            key: `tmdb:${r.id}`, title: r.name, year: +r.first_air_date?.slice(0, 4) || undefined, poster: img(r.poster_path, 'w154'),
+            load: async () => {
+              const s = await tmdbDetails(tmdb, r.id, { id: `tmdb:${r.id}`, title: r.name, kind: 'series', genres: [] }, (await probeTmdb(tmdb)) ?? {}, region)
+              return { ...s, id: s.imdbId ?? s.id }
+            },
+          })))
+        } else {
+          const res = await (await fetch(`https://api.tvmaze.com/search/shows?q=${encodeURIComponent(q)}`)).json()
+          setHits(res.slice(0, 12).map(({ show: t }: any): Hit => ({
+            key: t.externals?.imdb ?? `tvmaze:${t.id}`, title: t.name, year: +t.premiered?.slice(0, 4) || undefined, poster: t.image?.medium,
+            load: async () => ({ id: t.externals?.imdb ?? `tvmaze:${t.id}`, imdbId: t.externals?.imdb ?? undefined, title: t.name, kind: 'series', year: +t.premiered?.slice(0, 4) || undefined, genres: t.genres ?? [], overview: t.summary?.replace(/<[^>]+>/g, ''), poster: t.image?.medium, backdrop: t.image?.original, network: t.network?.name ?? t.webChannel?.name }),
+          })))
+        }
+      } catch { setHits([]) }
+    }, 300)
+    return () => clearTimeout(t)
+  }, [q, tmdb, region])
+
+  return (
+    <div className="space-y-5 p-6 md:p-8">
+      <h2 className="display pr-10 text-5xl">Add a show</h2>
+      <input ref={ref} value={q} onChange={e => setQ(e.target.value)} placeholder="Search by title" className={input} aria-label="Search shows" />
+      <ul className="space-y-1">
+        {hits.map(h => {
+          const have = owned.has(h.key)
+          return (
+            <li key={h.key}>
+              <button disabled={have || !!busy} onClick={async () => { setBusy(h.key); try { onAdd(await h.load()) } finally { setBusy(undefined) } }}
+                className="flex w-full items-center gap-4 rounded-xl p-2 text-left transition hover:bg-paper/8 disabled:opacity-50">
+                <span className="h-16 w-11 shrink-0 overflow-hidden rounded-md bg-paper/10">{h.poster && <img src={h.poster} alt="" className="h-full w-full object-cover" />}</span>
+                <span className="min-w-0 flex-1"><span className="block truncate font-medium">{h.title}</span><span className="num text-xs text-dim">{h.year ?? '—'}</span></span>
+                <span className="eyebrow pr-2">{have ? 'In library' : busy === h.key ? 'Adding…' : '+ Add'}</span>
+              </button>
+            </li>
+          )
+        })}
+      </ul>
+      {q.length >= 2 && !hits.length && <p className="text-sm text-dim">No matches yet. Try the original title.</p>}
+    </div>
+  )
+}
+
+/* ------------------------------------------------------------------ Settings */
+
+export function SettingsPanel({ s, set, hasProxy, onResetDismissed, onExport, onClear, local }: {
+  s: Settings; set: (s: Settings) => void; hasProxy: boolean; onResetDismissed: () => void; onExport: () => void; onClear: () => void; local: boolean
+}) {
+  const p = presetOf(s.ai) ?? PRESETS[1]
+  const [test, setTest] = useState('')
+  const ai = (patch: Partial<AiSettings>) => set({ ...s, ai: { ...s.ai, ...patch } })
+
+  return (
+    <div className="space-y-10 p-6 md:p-8">
+      <h2 className="display pr-10 text-5xl">Settings</h2>
+
+      <section className="space-y-4">
+        <h3 className="text-lg font-semibold">Show data</h3>
+        <Field label="TMDB read access token" hint={hasProxy ? 'This site already has TMDB access. Only add your own if you want to.' : <>Free at themoviedb.org → Settings → API. Stored only in this browser.</>}>
+          <input type="password" autoComplete="off" className={input} value={s.tmdbToken ?? ''} onChange={e => set({ ...s, tmdbToken: e.target.value.trim() || undefined })} placeholder="eyJhbGciOi…" />
+        </Field>
+        <Field label="Streaming country" hint="Two-letter code, e.g. US, GB, IN, DE.">
+          <input className={`${input} num uppercase`} maxLength={2} value={s.region} onChange={e => set({ ...s, region: e.target.value.toUpperCase() })} />
+        </Field>
+      </section>
+
+      <section className="space-y-4">
+        <h3 className="text-lg font-semibold">AI picks <span className="text-sm font-normal text-dim">optional</span></h3>
+        <p className="text-sm text-dim">AI re-ranks your recommendations and explains them. It only sees show titles and genres. Keys stay in this browser, so use a key with a spending limit.</p>
+        <Field label="Provider">
+          <select className={input} value={s.ai.preset} onChange={e => ai({ preset: e.target.value, model: undefined, baseUrl: undefined })}>
+            <option value="">Off</option>
+            {PRESETS.map(x => <option key={x.id} value={x.id}>{x.label}</option>)}
+          </select>
+        </Field>
+        {s.ai.preset && <>
+          {p.needsKey && <Field label="API key"><input type="password" autoComplete="off" className={input} value={s.ai.apiKey ?? ''} onChange={e => ai({ apiKey: e.target.value.trim() || undefined })} /></Field>}
+          <Field label="Model"><input className={`${input} num text-sm`} value={s.ai.model ?? p.model} onChange={e => ai({ model: e.target.value })} /></Field>
+          {p.kind === 'openai' && <Field label="Endpoint" hint={p.id === 'ollama' ? 'Start Ollama with OLLAMA_ORIGINS=* so the browser can reach it.' : undefined}><input className={`${input} num text-sm`} value={s.ai.baseUrl ?? p.baseUrl} onChange={e => ai({ baseUrl: e.target.value })} /></Field>}
+          <div className="flex items-center gap-3">
+            <Btn onClick={async () => { setTest('Testing…'); try { setTest(`Connected: “${(await ask(s.ai, 'Reply with one word.', 'Say ready')).trim().slice(0, 40)}”`) } catch (e) { setTest((e as Error).message) } }}>Test connection</Btn>
+            <span className="text-sm text-dim" role="status">{test}</span>
+          </div>
+        </>}
+      </section>
+
+      <section className="space-y-3">
+        <h3 className="text-lg font-semibold">Your data</h3>
+        <div className="flex flex-wrap gap-3">
+          <Btn onClick={onExport}>Export library (JSON)</Btn>
+          <Btn onClick={onResetDismissed}>Bring back dismissed picks</Btn>
+          {local && <Btn className="!text-cut" onClick={() => confirm('Remove your imported library and added shows from this browser?') && onClear()}>Clear my library</Btn>}
+        </div>
+      </section>
+
+      <footer className="space-y-1 border-t border-line pt-6 text-xs text-dim">
+        <p>This product uses the TMDB API but is not endorsed or certified by TMDB.</p>
+        <p>Show data also from TVmaze (CC BY-SA). Not affiliated with IMDb.</p>
+      </footer>
+    </div>
+  )
+}

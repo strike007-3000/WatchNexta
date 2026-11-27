@@ -1,0 +1,90 @@
+import { useEffect, useState, type ReactNode } from 'react'
+import { tmdbDetails, type Tmdb } from '../lib/enrich'
+import type { Show } from '../lib/types'
+
+const Bar = ({ label, value, accent }: { label: string; value?: number; accent?: boolean }) => (
+  <div className="grid grid-cols-[5.5rem_1fr_2.5rem] items-center gap-3">
+    <span className="eyebrow !text-[10px]">{label}</span>
+    <div className="h-2 overflow-hidden rounded-full bg-paper/10">
+      <div className={`h-full rounded-full transition-[width] duration-700 ease-out-quint ${accent ? 'amb-bg' : 'bg-paper/60'}`} style={{ width: `${(value ?? 0) * 10}%` }} />
+    </div>
+    <span className={`num text-right text-sm ${value == null ? 'text-dim' : accent ? 'amb-text' : ''}`}>{value == null ? '–' : +value.toFixed(1)}</span>
+  </div>
+)
+
+/** Everything about one show. Fetches trailer + providers on demand for shows not in the library. */
+export function Detail({ show, tmdb, region, why, actions, footer }: { show: Show; tmdb: Tmdb | null; region: string; why?: string; actions?: ReactNode; footer?: ReactNode }) {
+  const [full, setFull] = useState(show)
+  const [play, setPlay] = useState(false)
+  useEffect(() => {
+    setFull(show); setPlay(false)
+    if (!tmdb || !show.tmdbId || show.providers) return
+    let live = true
+    tmdbDetails(tmdb, show.tmdbId, show, {}, region).then(d => live && setFull(d)).catch(() => {})
+    return () => { live = false }
+  }, [show, tmdb, region])
+  const s = full
+
+  return (
+    <article>
+      <div className="relative aspect-video w-full overflow-hidden bg-ink">
+        {play && s.trailer ? (
+          <iframe className="absolute inset-0 h-full w-full" src={`https://www.youtube-nocookie.com/embed/${s.trailer}?autoplay=1&rel=0`} title={`${s.title} trailer`} allow="autoplay; encrypted-media; picture-in-picture" allowFullScreen />
+        ) : (
+          <>
+            {(s.backdrop ?? s.poster) && <img src={s.backdrop ?? s.poster} alt="" className="absolute inset-0 h-full w-full object-cover" />}
+            <div className="absolute inset-0 bg-gradient-to-t from-ink-2 via-ink-2/20 to-transparent" />
+            {s.trailer && (
+              <button onClick={() => setPlay(true)} className="group absolute bottom-5 left-5 flex items-center gap-3 rounded-full bg-paper py-2 pl-2 pr-5 font-medium text-ink shadow-xl transition hover:scale-[1.03] active:scale-95">
+                <span className="grid size-9 place-items-center rounded-full amb-bg"><svg width="12" height="14" viewBox="0 0 12 14" fill="currentColor"><path d="M0 0l12 7-12 7z" /></svg></span>
+                Play trailer
+              </button>
+            )}
+          </>
+        )}
+      </div>
+
+      <div className="space-y-7 px-5 pb-10 pt-5 md:px-8">
+        <header>
+          <p className="eyebrow mb-2">{[s.kind === 'mini' ? 'Mini series' : s.kind === 'special' ? 'TV special' : 'Series', s.year && (s.endYear && s.endYear !== s.year ? `${s.year}–${s.endYear}` : s.year), s.network, s.runtime && `${s.runtime} min`].filter(Boolean).join(' · ')}</p>
+          <h2 className="display text-5xl md:text-6xl">{s.title}</h2>
+          {why && <p className="mt-3 flex gap-2 text-sm amb-text"><span aria-hidden>●</span>{why}</p>}
+        </header>
+
+        {actions}
+
+        {s.overview && <p className="max-w-prose text-[15px] leading-relaxed text-paper/80">{s.overview}</p>}
+
+        <div className="space-y-3">
+          <h3 className="eyebrow">Ratings</h3>
+          {s.yourRating != null && <Bar label="You" value={s.yourRating} accent />}
+          <Bar label="IMDb" value={s.imdbRating} />
+          <Bar label="TMDB" value={s.tmdbRating} />
+        </div>
+
+        {s.genres.length > 0 && (
+          <div className="flex flex-wrap gap-2">{s.genres.map(g => <span key={g} className="rounded-full border border-line px-3 py-1 text-xs text-paper/75">{g}</span>)}</div>
+        )}
+
+        <div>
+          <h3 className="eyebrow mb-3">Stream in {region}</h3>
+          {s.providers?.length ? (
+            <ul className="flex flex-wrap gap-3">
+              {s.providers.map(p => (
+                <li key={p.name} className="flex items-center gap-2 rounded-xl bg-paper/5 py-1.5 pl-1.5 pr-3 text-sm ring-1 ring-line">
+                  <img src={p.logo} alt="" className="size-7 rounded-lg" />{p.name}
+                </li>
+              ))}
+            </ul>
+          ) : <p className="text-sm text-dim">{tmdb ? 'Not on a subscription service here.' : 'Add a TMDB token in Settings to see where it streams.'}</p>}
+        </div>
+
+        <div className="flex gap-4 text-sm text-dim">
+          {s.imdbId && <a className="underline-offset-4 hover:text-paper hover:underline" href={`https://www.imdb.com/title/${s.imdbId}/`} target="_blank" rel="noreferrer">IMDb ↗</a>}
+          {s.tmdbId && <a className="underline-offset-4 hover:text-paper hover:underline" href={`https://www.themoviedb.org/tv/${s.tmdbId}`} target="_blank" rel="noreferrer">TMDB ↗</a>}
+        </div>
+        {footer && <div className="border-t border-line pt-6">{footer}</div>}
+      </div>
+    </article>
+  )
+}
