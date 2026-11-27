@@ -54,7 +54,7 @@ This writes `public/library.json`, which the app loads on start. Responses are c
 3. **Sync to Cloudflare**: in Infisical, *Integrations → Secret Syncs → Add → Cloudflare Pages*. Create a Cloudflare app connection with an API token that has **Account → Cloudflare Pages → Edit**, pick project `watchcue`, environment `production`, source env `prod`, path `/`. Enable auto-sync.
 4. **Deploy**: `npm run deploy`.
 
-Everything is gated by `functions/_middleware.ts`: visitors must enter `SITE_PASSPHRASE` once (30-day cookie). If the secret isn't set the site returns 503, so it never opens by accident. `functions/api/tmdb` proxies TMDB with your token and `functions/api/ai.ts` serves Workers AI.
+Everything is gated by `functions/_middleware.ts`: visitors must enter `SITE_PASSPHRASE` once (30-day cookie). If the secret isn't set the site returns 503, so it never opens by accident. `functions/api/tmdb` proxies TMDB with your token `functions/api/ai.ts` serves Workers AI, and `functions/api/gemini.ts` proxies Gemini with the optional `GEMINI_API_KEY` secret (set it like the others, then pick "Google Gemini (hosted key)" in Settings).
 
 The production build hides key fields in Settings: TMDB goes through the proxy and AI is limited to Workers AI and local models. Free-tier limits (100k function requests and 10k Workers AI neurons a day) just fail requests when hit; there is no billing.
 

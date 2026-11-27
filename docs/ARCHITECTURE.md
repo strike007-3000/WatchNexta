@@ -22,6 +22,7 @@ WatchCue is a static Vite + React 19 + TypeScript app with Tailwind v4 and `moti
 | `functions/_middleware.ts` | Passphrase gate (`SITE_PASSPHRASE`) for every route on the deployed site. |
 | `functions/api/tmdb/[[path]].ts` | Pages Function proxying TMDB with `TMDB_READ_TOKEN`. |
 | `functions/api/ai.ts` | Pages Function for Workers AI. |
+| `functions/api/gemini.ts` | Pages Function proxying Gemini with `GEMINI_API_KEY`. |
 | `scripts/ingest.ts` | Builds `public/library.json` from `data/*.csv`. |
 
 ## Data flow

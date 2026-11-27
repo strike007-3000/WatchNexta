@@ -8,6 +8,7 @@ export interface AiSettings { preset: string; apiKey?: string; model?: string; b
 
 export const PRESETS: AiPreset[] = [
   { id: 'cloudflare', label: 'Cloudflare Workers AI (hosted)', kind: 'cloudflare', baseUrl: '/api/ai', model: '@cf/meta/llama-3.3-70b-instruct-fp8-fast', needsKey: false },
+  { id: 'gemini-hosted', label: 'Google Gemini (hosted key)', kind: 'cloudflare', baseUrl: '/api/gemini', model: 'gemini-2.5-flash', needsKey: false },
   { id: 'gemini', label: 'Google Gemini', kind: 'openai', baseUrl: 'https://generativelanguage.googleapis.com/v1beta/openai', model: 'gemini-2.5-flash', needsKey: true },
   { id: 'anthropic', label: 'Anthropic Claude', kind: 'anthropic', baseUrl: 'https://api.anthropic.com/v1', model: 'claude-haiku-5-5', needsKey: true },
   { id: 'openai', label: 'OpenAI', kind: 'openai', baseUrl: 'https://api.openai.com/v1', model: 'gpt-5-mini', needsKey: true },

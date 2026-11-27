@@ -18,7 +18,7 @@ Everything you import or create is stored in your browser's **localStorage**. Th
 | [TVmaze](https://www.tvmaze.com/site/privacy) | Show titles or IMDb IDs | Fallback when TMDB isn't set up |
 | TMDB / TVmaze image servers | Standard image requests | Showing posters and backdrops |
 | [YouTube (privacy-enhanced mode)](https://policies.google.com/privacy) | Video ID | Only when you press **Play trailer** |
-| AI provider you choose (Gemini, Anthropic, OpenAI, OpenRouter, Cloudflare Workers AI) | Your library titles and ratings, your request text, and candidate titles | Only when you press **Re-rank** with AI turned on |
+| AI provider you choose (Gemini direct or via `/api/gemini`, Anthropic, OpenAI, OpenRouter, Cloudflare Workers AI) | Your library titles and ratings, your request text, and candidate titles | Only when you press **Re-rank** with AI turned on |
 | Local AI (Ollama, LM Studio) | Same as above | Stays on your machine |
 
 Each service handles that data under its own privacy policy. Your IP address and browser details reach any service your browser contacts.

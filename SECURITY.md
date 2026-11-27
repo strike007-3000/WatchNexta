@@ -13,7 +13,7 @@ Include what's affected, steps to reproduce, and the impact you expect. You shou
 ## How WatchCue is built to stay safe
 
 - **No server-side user data.** Libraries, saved picks and settings live in the browser's localStorage. Nothing is stored server-side.
-- **Secrets stay out of the repo.** `TMDB_READ_TOKEN` lives in the environment (or Infisical) and is used only by the `functions/api/tmdb` proxy. `.env`, `data/`, `public/library.json` and `.cache/` are gitignored.
+- **Secrets stay out of the repo.** `TMDB_READ_TOKEN` lives in the environment (or Infisical) and is used only by the `functions/api/tmdb` proxy; `GEMINI_API_KEY` likewise is used only by `functions/api/gemini.ts`. `.env`, `data/`, `public/library.json` and `.cache/` are gitignored.
 - **User-supplied keys (local dev only).** TMDB tokens and AI API keys entered in Settings are stored in localStorage on that device and sent only to the matching provider.
 - **Content Security Policy.** `public/_headers` limits scripts to the site itself and network calls to the listed APIs, and sets `nosniff` and a strict referrer policy.
 - **No HTML injection.** Third-party text (TMDB, TVmaze, AI replies) is rendered as React text, never as raw HTML. TVmaze summaries go through `stripTags`.
