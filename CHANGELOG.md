@@ -1,0 +1,33 @@
+# Changelog
+
+All notable changes to WatchCue. Newest first.
+
+## 2026-11-28
+
+### Security
+- Fixed incomplete HTML tag stripping in TVmaze summaries (CodeQL "incomplete multi-character sanitization"). Both call sites now use `stripTags` in `src/lib/enrich.ts`.
+
+### Docs
+- Added `docs/ARCHITECTURE.md`, this changelog, and a docs section in the README.
+- Added `SECURITY.md` (private vulnerability reporting) and `PRIVACY.md` (what stays local and what goes to which service).
+
+## 2026-11-27
+
+### Added
+- Genre match **All / Any** toggle in Taste DNA.
+- Collapsible Taste DNA: a one-line summary bar with an active-filter count and a clear button.
+- **Tonight's 10**: the For you deck is dealt in batches of 10 with "3 / 10" progress, an end card and "Deal 10 more".
+- Match percentage on each recommendation card.
+- Undo toast after removing a show from the library.
+- Poster tiles show the title while the image loads.
+
+### Changed
+- Stronger ambient backdrop: brighter image, gradient fades to ink lower down.
+- One headline size across all tabs; a smaller library hero so posters appear in the first viewport.
+- "Remove from library" moved to the bottom of the detail sheet.
+- The mobile For you deck now fits above the bottom nav.
+- The For you nav tab no longer shows a recommendation count.
+- Bigger All/Any buttons; small labels raised from 10px to 11px.
+
+### Initial
+- IMDb CSV import, Taste DNA filters, poster library, TMDB recommendations deck, Up next, detail sheet, optional AI re-rank, Cloudflare Pages Functions.

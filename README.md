@@ -2,9 +2,10 @@
 
 Import your IMDb history, see your taste laid out, and swipe through series picked from the shows you already love.
 
-- **Taste DNA**: tap rating bars, genre chips and a decade scrubber to filter your library live.
-- **Ambient cinema**: the page takes on the colour of whichever show you're looking at.
-- **For you**: a swipe deck of TMDB recommendations, each with the shows that led to it. Right saves to Up next, left skips.
+- **Taste DNA**: a one-line filter bar that opens into rating bars, genre chips (match **All** or **Any**) and a decade scrubber, all filtering your library live.
+- **Ambient cinema**: the page takes on the colour and blurred image of whichever show you're looking at.
+- **Tonight's 10**: a swipe deck of TMDB recommendations dealt ten at a time, each with a match percentage and the shows that led to it. Right saves to Up next, left skips.
+- **Undo**: removing a show from your library can be undone for a few seconds.
 - **Bring your own data**: drop any IMDb CSV export into the app. It's parsed in your browser and never uploaded.
 - **Optional AI**: re-rank picks with Gemini, Claude, OpenAI, OpenRouter, a local Ollama/LM Studio model, or Cloudflare Workers AI.
 
@@ -57,6 +58,12 @@ npx wrangler pages secret put TMDB_READ_TOKEN
 `functions/api/tmdb` proxies TMDB with your token and `functions/api/ai.ts` serves Workers AI. Both run as Pages Functions.
 
 **Heads up:** if you build with your own `library.json`, anyone with the URL can see your library and use your Workers AI allowance. Put the site behind [Cloudflare Access](https://developers.cloudflare.com/cloudflare-one/policies/access/) (free for personal use) to keep it to yourself.
+
+## Docs
+
+- [Architecture](docs/ARCHITECTURE.md): how the code is laid out and how data flows.
+- [Changelog](CHANGELOG.md): what changed and when.
+- [Security policy](SECURITY.md) and [Privacy policy](PRIVACY.md).
 
 ## Tests
 

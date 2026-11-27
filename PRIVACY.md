@@ -1,0 +1,42 @@
+# Privacy Policy
+
+_Last updated: 28 November 2026_
+
+WatchCue is an open-source app that runs in your browser. It has no accounts, no analytics, no ads and no tracking cookies.
+
+## What stays on your device
+
+Everything you import or create is stored in your browser's **localStorage**. That includes your library (from IMDb CSV files), Up next list, dismissed picks, region, TMDB token and AI settings or keys. CSV files are parsed in the browser and never uploaded.
+
+**Settings → Clear my library** removes your imported library. To delete everything, including keys and saved picks, clear this site's data in your browser.
+
+## What is sent to third parties, and when
+
+| Service | Sent | When |
+|---|---|---|
+| [TMDB](https://www.themoviedb.org/privacy-policy) | Show titles or IDs, your region; your token if you entered one | Importing, adding shows, opening details, loading recommendations |
+| [TVmaze](https://www.tvmaze.com/site/privacy) | Show titles or IMDb IDs | Fallback when TMDB isn't set up |
+| TMDB / TVmaze image servers | Standard image requests | Showing posters and backdrops |
+| [YouTube (privacy-enhanced mode)](https://policies.google.com/privacy) | Video ID | Only when you press **Play trailer** |
+| AI provider you choose (Gemini, Anthropic, OpenAI, OpenRouter, Cloudflare Workers AI) | Your library titles and ratings, your request text, and candidate titles | Only when you press **Re-rank** with AI turned on |
+| Local AI (Ollama, LM Studio) | Same as above | Stays on your machine |
+
+Each service handles that data under its own privacy policy. Your IP address and browser details reach any service your browser contacts.
+
+## Hosted copies
+
+If WatchCue is deployed to Cloudflare Pages, TMDB and Workers AI requests pass through Cloudflare Pages Functions. Cloudflare may log requests under [its privacy policy](https://www.cloudflare.com/privacypolicy/). The functions themselves store nothing.
+
+A deployment that bundles a personal `library.json` makes that library visible to anyone who can reach the site.
+
+## Children
+
+WatchCue isn't aimed at children and collects nothing about anyone.
+
+## Changes
+
+Changes to this policy are recorded in [CHANGELOG.md](CHANGELOG.md).
+
+## Contact
+
+Open an issue on the GitHub repository. For security matters, see [SECURITY.md](SECURITY.md).
