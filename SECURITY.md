@@ -14,14 +14,14 @@ Include what's affected, steps to reproduce, and the impact you expect. You shou
 
 - **No server-side user data.** Libraries, saved picks and settings live in the browser's localStorage. Nothing is stored server-side.
 - **Secrets stay out of the repo.** `TMDB_READ_TOKEN` lives in the environment (or Infisical) and is used only by the `functions/api/tmdb` proxy. `.env`, `data/`, `public/library.json` and `.cache/` are gitignored.
-- **User-supplied keys.** TMDB tokens and AI API keys entered in Settings are stored in localStorage on that device and sent only to the matching provider.
+- **User-supplied keys (local dev only).** TMDB tokens and AI API keys entered in Settings are stored in localStorage on that device and sent only to the matching provider.
 - **Content Security Policy.** `public/_headers` limits scripts to the site itself and network calls to the listed APIs, and sets `nosniff` and a strict referrer policy.
 - **No HTML injection.** Third-party text (TMDB, TVmaze, AI replies) is rendered as React text, never as raw HTML. TVmaze summaries go through `stripTags`.
 - **Code scanning.** GitHub CodeQL runs on `main`.
 
-## Deployment advice
+## Deployment
 
-A deployed site that bundles your `library.json` exposes that library and your Workers AI allowance to anyone with the URL. Put it behind [Cloudflare Access](https://developers.cloudflare.com/cloudflare-one/policies/access/) to keep it private.
+The deployed site is gated by `functions/_middleware.ts`: every page, asset (including `library.json`) and API route needs the `SITE_PASSPHRASE` secret, remembered in an `HttpOnly`, `Secure`, `SameSite=Strict` cookie for 30 days. Without the secret the site returns 503. Secrets live in Infisical and sync to Cloudflare Pages; the production build has no key fields. Rotate the passphrase to sign everyone out. For stronger protection use [Cloudflare Access](https://developers.cloudflare.com/cloudflare-one/policies/access/).
 
 ## Known limits
 

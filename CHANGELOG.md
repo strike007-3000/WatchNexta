@@ -4,6 +4,13 @@ All notable changes to WatchCue. Newest first.
 
 ## 2026-11-28
 
+### Added
+- Cloudflare Pages deployment: `npm run deploy`, Infisical → Cloudflare Pages secret sync steps in the README.
+- Passphrase gate for the deployed site (`functions/_middleware.ts`, `SITE_PASSPHRASE` secret).
+
+### Changed
+- Production builds hide the TMDB token field and key-based AI providers in Settings.
+
 ### Security
 - `stripTags` now repeats tag removal until nothing changes, closing the remaining CodeQL alert.
 - Fixed incomplete HTML tag stripping in TVmaze summaries (CodeQL "incomplete multi-character sanitization"). Both call sites now use `stripTags` in `src/lib/enrich.ts`.

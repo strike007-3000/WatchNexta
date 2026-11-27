@@ -19,6 +19,7 @@ WatchCue is a static Vite + React 19 + TypeScript app with Tailwind v4 and `moti
 | `src/lib/score.ts` | `recommend()` scores TMDB candidates by genre affinity and source-show weight; `reasonText()` explains a pick. |
 | `src/lib/store.ts` | `useLocal` localStorage hook and `KEYS`. |
 | `src/services/aiRecommender.ts` | AI provider presets and `rerank()`. Add a provider by adding a preset. |
+| `functions/_middleware.ts` | Passphrase gate (`SITE_PASSPHRASE`) for every route on the deployed site. |
 | `functions/api/tmdb/[[path]].ts` | Pages Function proxying TMDB with `TMDB_READ_TOKEN`. |
 | `functions/api/ai.ts` | Pages Function for Workers AI. |
 | `scripts/ingest.ts` | Builds `public/library.json` from `data/*.csv`. |
@@ -30,6 +31,10 @@ WatchCue is a static Vite + React 19 + TypeScript app with Tailwind v4 and `moti
 3. **Recommendations**: `recommend(shows, exclude)` returns `Rec[]` sorted by `score`, excluding dismissed and saved shows. An optional AI re-rank reorders them.
 4. **Deck**: `ForYouDeck` latches a batch of 10 ids. Saves and skips shrink the batch; "Deal 10 more" takes the next 10. Match % = `score / topScore * 98`, clamped to 55–98.
 5. **Ambient colour**: the focused show's image goes to `Ambient`, which samples its colour into `--amb`. Use it through the `amb-bg`, `amb-text` and `cue-glow` utilities in `src/index.css`.
+
+## Production build
+
+`import.meta.env.PROD` hides the TMDB token field and key-based AI providers in Settings, and ignores any stored TMDB token. Secrets live in Infisical and sync to Cloudflare Pages.
 
 ## Persistence (localStorage)
 

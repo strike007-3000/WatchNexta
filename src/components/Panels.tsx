@@ -138,9 +138,9 @@ export function SettingsPanel({ s, set, hasProxy, onResetDismissed, onExport, on
 
       <section className="space-y-4">
         <h3 className="text-lg font-semibold">Show data</h3>
-        <Field label="TMDB read access token" hint={hasProxy ? 'This site already has TMDB access. Only add your own if you want to.' : <>Free at themoviedb.org → Settings → API. Stored only in this browser.</>}>
+        {!import.meta.env.PROD && <Field label="TMDB read access token" hint={hasProxy ? 'This site already has TMDB access. Only add your own if you want to.' : <>Free at themoviedb.org → Settings → API. Stored only in this browser.</>}>
           <input type="password" autoComplete="off" className={input} value={s.tmdbToken ?? ''} onChange={e => set({ ...s, tmdbToken: e.target.value.trim() || undefined })} placeholder="eyJhbGciOi…" />
-        </Field>
+        </Field>}
         <Field label="Streaming country" hint="Two-letter code, e.g. US, GB, IN, DE.">
           <input className={`${input} num uppercase`} maxLength={2} value={s.region} onChange={e => set({ ...s, region: e.target.value.toUpperCase() })} />
         </Field>
@@ -148,11 +148,11 @@ export function SettingsPanel({ s, set, hasProxy, onResetDismissed, onExport, on
 
       <section className="space-y-4">
         <h3 className="text-lg font-semibold">AI picks <span className="text-sm font-normal text-dim">optional</span></h3>
-        <p className="text-sm text-dim">AI re-ranks your recommendations and explains them. It only sees show titles and genres. Keys stay in this browser, so use a key with a spending limit.</p>
+        <p className="text-sm text-dim">AI re-ranks your recommendations and explains them. It only sees show titles and genres. {import.meta.env.PROD ? 'This site uses Cloudflare Workers AI; no key needed.' : 'Keys stay in this browser, so use a key with a spending limit.'}</p>
         <Field label="Provider">
           <select className={input} value={s.ai.preset} onChange={e => ai({ preset: e.target.value, model: undefined, baseUrl: undefined })}>
             <option value="">Off</option>
-            {PRESETS.map(x => <option key={x.id} value={x.id}>{x.label}</option>)}
+            {PRESETS.filter(x => !(import.meta.env.PROD && x.needsKey)).map(x => <option key={x.id} value={x.id}>{x.label}</option>)}
           </select>
         </Field>
         {s.ai.preset && <>

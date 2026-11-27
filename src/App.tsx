@@ -50,7 +50,7 @@ export default function App() {
   const lib = localLib ?? siteLib
   const shows = lib?.shows ?? []
   const region = settings.region || lib?.region || 'US'
-  const tmdb = useMemo(() => (settings.tmdbToken ? tmdbClient({ token: settings.tmdbToken }) : hasProxy ? tmdbClient() : null), [settings.tmdbToken, hasProxy])
+  const tmdb = useMemo(() => (!import.meta.env.PROD && settings.tmdbToken ? tmdbClient({ token: settings.tmdbToken }) : hasProxy ? tmdbClient() : null), [settings.tmdbToken, hasProxy])
   const saveShows = (next: Show[]) => setLocalLib({ ...(lib ?? { generatedAt: new Date().toISOString(), region, source: tmdb ? 'tmdb' : 'tvmaze' }), shows: next })
 
   const visible = useMemo(() => {

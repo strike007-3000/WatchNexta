@@ -11,6 +11,7 @@
     "ingest:secrets": "infisical run --env=dev -- tsx scripts/ingest.ts",
     "build": "tsc -b && vite build",
     "preview": "vite preview",
+    "deploy": "npm run build && wrangler pages deploy dist",
     "test": "tsx --test src/lib/*.test.ts"
   },
   "dependencies": {

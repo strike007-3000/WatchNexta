@@ -47,17 +47,16 @@ TMDB_READ_TOKEN=... WATCH_REGION=GB npm run ingest   # or: npm run ingest:secret
 
 This writes `public/library.json`, which the app loads on start. Responses are cached in `.cache/`, so re-runs are instant.
 
-## Deploy to Cloudflare Pages
+## Deploy to Cloudflare Pages (free tier)
 
-```bash
-npm run build
-npx wrangler pages deploy dist
-npx wrangler pages secret put TMDB_READ_TOKEN
-```
+1. **Create the project** (once): `npx wrangler login`, then `npx wrangler pages project create watchcue --production-branch main`.
+2. **Secrets in Infisical** (`prod` env): `TMDB_READ_TOKEN` and `SITE_PASSPHRASE`.
+3. **Sync to Cloudflare**: in Infisical, *Integrations → Secret Syncs → Add → Cloudflare Pages*. Create a Cloudflare app connection with an API token that has **Account → Cloudflare Pages → Edit**, pick project `watchcue`, environment `production`, source env `prod`, path `/`. Enable auto-sync.
+4. **Deploy**: `npm run deploy`.
 
-`functions/api/tmdb` proxies TMDB with your token and `functions/api/ai.ts` serves Workers AI. Both run as Pages Functions.
+Everything is gated by `functions/_middleware.ts`: visitors must enter `SITE_PASSPHRASE` once (30-day cookie). If the secret isn't set the site returns 503, so it never opens by accident. `functions/api/tmdb` proxies TMDB with your token and `functions/api/ai.ts` serves Workers AI.
 
-**Heads up:** if you build with your own `library.json`, anyone with the URL can see your library and use your Workers AI allowance. Put the site behind [Cloudflare Access](https://developers.cloudflare.com/cloudflare-one/policies/access/) (free for personal use) to keep it to yourself.
+The production build hides key fields in Settings: TMDB goes through the proxy and AI is limited to Workers AI and local models. Free-tier limits (100k function requests and 10k Workers AI neurons a day) just fail requests when hit; there is no billing.
 
 ## Docs
 

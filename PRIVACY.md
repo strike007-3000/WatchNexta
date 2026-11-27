@@ -25,7 +25,7 @@ Each service handles that data under its own privacy policy. Your IP address and
 
 ## Hosted copies
 
-If WatchCue is deployed to Cloudflare Pages, TMDB and Workers AI requests pass through Cloudflare Pages Functions. Cloudflare may log requests under [its privacy policy](https://www.cloudflare.com/privacypolicy/). The functions themselves store nothing.
+If WatchCue is deployed to Cloudflare Pages, TMDB and Workers AI requests pass through Cloudflare Pages Functions. Cloudflare may log requests under [its privacy policy](https://www.cloudflare.com/privacypolicy/). The functions themselves store nothing. A passphrase cookie (`wc_pass`) is set after you enter the site passphrase; it holds only a hash and is used for nothing else.
 
 A deployment that bundles a personal `library.json` makes that library visible to anyone who can reach the site.
 
