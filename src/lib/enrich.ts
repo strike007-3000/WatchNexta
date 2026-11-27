@@ -114,4 +114,10 @@ export async function pool<T, R>(items: T[], limit: number, fn: (t: T) => Promis
 }
 
 /** TVmaze summaries are HTML. Output is rendered as React text, but drop any stray angle brackets so no tag fragment survives. */
-export const stripTags = (html?: string | null) => html?.replace(/<[^>]*>/g, '').replace(/[<>]/g, '')
+export function stripTags(html?: string | null) {
+  if (html == null) return undefined
+  // Repeat until stable so removing one tag can't splice a new one together (CodeQL js/incomplete-multi-character-sanitization).
+  let out = html, prev
+  do { prev = out; out = out.replace(/<[^>]*>/g, '') } while (out !== prev)
+  return out.replace(/[<>]/g, '')
+}

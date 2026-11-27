@@ -5,6 +5,7 @@ All notable changes to WatchCue. Newest first.
 ## 2026-11-28
 
 ### Security
+- `stripTags` now repeats tag removal until nothing changes, closing the remaining CodeQL alert.
 - Fixed incomplete HTML tag stripping in TVmaze summaries (CodeQL "incomplete multi-character sanitization"). Both call sites now use `stripTags` in `src/lib/enrich.ts`.
 
 ### Docs
