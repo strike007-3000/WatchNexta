@@ -72,7 +72,7 @@ async function viaTvmaze(show: Show, f: typeof fetch): Promise<Show> {
   return {
     ...show,
     genres: show.genres.length ? show.genres : t.genres ?? [],
-    overview: t.summary?.replace(/<[^>]+>/g, '') || show.overview,
+    overview: stripTags(t.summary) || show.overview,
     poster: t.image?.medium ?? show.poster,
     backdrop: t.image?.original ?? show.backdrop,
     network: t.network?.name ?? t.webChannel?.name,
@@ -112,3 +112,6 @@ export async function pool<T, R>(items: T[], limit: number, fn: (t: T) => Promis
   }))
   return out
 }
+
+/** TVmaze summaries are HTML. Output is rendered as React text, but drop any stray angle brackets so no tag fragment survives. */
+export const stripTags = (html?: string | null) => html?.replace(/<[^>]*>/g, '').replace(/[<>]/g, '')

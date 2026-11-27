@@ -29,3 +29,9 @@ test('csv keeps series only, dedupes, keeps your rating', () => {
   assert.deepEqual(shows[0].genres, ['Crime', 'Drama'])
   assert.equal(shows[0].yourRating, 8)
 })
+
+import { stripTags } from './enrich'
+test('stripTags removes tags and stray brackets', () => {
+  assert.equal(stripTags('<p>Hi <b>there</b></p>'), 'Hi there')
+  assert.equal(stripTags('<scr<script>ipt>x'), 'iptx')
+})

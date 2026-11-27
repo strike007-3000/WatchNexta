@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { parseImdbCsv } from '../lib/csv'
-import { enrichShow, img, pool, probeTmdb, tmdbDetails, type Tmdb } from '../lib/enrich'
+import { enrichShow, img, pool, probeTmdb, stripTags, tmdbDetails, type Tmdb } from '../lib/enrich'
 import type { Library, Show } from '../lib/types'
 import { ask, PRESETS, presetOf, type AiSettings } from '../services/aiRecommender'
 
@@ -91,7 +91,7 @@ export function AddShow({ tmdb, region, owned, onAdd }: { tmdb: Tmdb | null; reg
           const res = await (await fetch(`https://api.tvmaze.com/search/shows?q=${encodeURIComponent(q)}`)).json()
           setHits(res.slice(0, 12).map(({ show: t }: any): Hit => ({
             key: t.externals?.imdb ?? `tvmaze:${t.id}`, title: t.name, year: +t.premiered?.slice(0, 4) || undefined, poster: t.image?.medium,
-            load: async () => ({ id: t.externals?.imdb ?? `tvmaze:${t.id}`, imdbId: t.externals?.imdb ?? undefined, title: t.name, kind: 'series', year: +t.premiered?.slice(0, 4) || undefined, genres: t.genres ?? [], overview: t.summary?.replace(/<[^>]+>/g, ''), poster: t.image?.medium, backdrop: t.image?.original, network: t.network?.name ?? t.webChannel?.name }),
+            load: async () => ({ id: t.externals?.imdb ?? `tvmaze:${t.id}`, imdbId: t.externals?.imdb ?? undefined, title: t.name, kind: 'series', year: +t.premiered?.slice(0, 4) || undefined, genres: t.genres ?? [], overview: stripTags(t.summary), poster: t.image?.medium, backdrop: t.image?.original, network: t.network?.name ?? t.webChannel?.name }),
           })))
         }
       } catch { setHits([]) }
