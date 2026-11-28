@@ -23,7 +23,7 @@ The name says what it does: what to watch next, from what you've already watched
 - **Any country**: a show's sheet lets you switch country to see where it streams, and lists the countries where your own services carry it.
 - **Family profiles**: each person picks their profile and opens it with a PIN; libraries, Up next, votes and settings are separate. Needs the `STORE` KV namespace.
 - **Mood chips**: one-tap AI re-rank prompts when AI picks are on.
-- **Bring your own data**: drop any IMDb CSV export into the app. It's parsed in your browser and added to your library, never replacing it. A WatchNexta JSON export restores a library the same way.
+- **Bring your own data**: drop any IMDb CSV export into the app. It's parsed in your browser and added to your library, never replacing it. A WatchNexta JSON export restores a library the same way; you can drop JSON and CSV files together, and shows that appear more than once are merged.
 - **Optional AI**: re-rank picks with Gemini, Claude, OpenAI, OpenRouter, a local Ollama/LM Studio model, or Cloudflare Workers AI.
 
 No personal data lives in this repo. `data/`, `public/library.json`, `.env` and `.cache/` are gitignored.
