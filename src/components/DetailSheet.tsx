@@ -1,6 +1,6 @@
 import { useEffect, useState, type ReactNode } from 'react'
-import { tmdbDetails, type Tmdb } from '../lib/enrich'
-import type { Show } from '../lib/types'
+import { statusLabel, tmdbDetails, type Tmdb } from '../lib/enrich'
+import type { Candidate, Show } from '../lib/types'
 
 const Bar = ({ label, value, accent }: { label: string; value?: number; accent?: boolean }) => (
   <div className="grid grid-cols-[5.5rem_1fr_2.5rem] items-center gap-3">
@@ -13,12 +13,12 @@ const Bar = ({ label, value, accent }: { label: string; value?: number; accent?:
 )
 
 /** Everything about one show. Fetches trailer + providers on demand for shows not in the library. */
-export function Detail({ show, tmdb, region, why, actions, footer }: { show: Show; tmdb: Tmdb | null; region: string; why?: string; actions?: ReactNode; footer?: ReactNode }) {
+export function Detail({ show, tmdb, region, why, actions, footer, more, onMore }: { show: Show; tmdb: Tmdb | null; region: string; why?: string; actions?: ReactNode; footer?: ReactNode; more?: Candidate[]; onMore?: (c: Candidate) => void }) {
   const [full, setFull] = useState(show)
   const [play, setPlay] = useState(false)
   useEffect(() => {
     setFull(show); setPlay(false)
-    if (!tmdb || !show.tmdbId || (show.providers?.length && show.providersRegion === region)) return
+    if (!tmdb || !show.tmdbId || (show.providers?.length && show.providersRegion === region && show.status)) return
     let live = true
     tmdbDetails(tmdb, show.tmdbId, show, {}, region).then(d => live && setFull(d)).catch(() => {})
     return () => { live = false }
@@ -46,7 +46,7 @@ export function Detail({ show, tmdb, region, why, actions, footer }: { show: Sho
 
       <div className="space-y-7 px-5 pb-10 pt-5 md:px-8">
         <header>
-          <p className="eyebrow mb-2">{[s.kind === 'mini' ? 'Mini series' : s.kind === 'special' ? 'TV special' : 'Series', s.year && (s.endYear && s.endYear !== s.year ? `${s.year}–${s.endYear}` : s.year), s.network, s.runtime && `${s.runtime} min`].filter(Boolean).join(' · ')}</p>
+          <p className="eyebrow mb-2">{[s.kind === 'mini' ? 'Mini series' : s.kind === 'special' ? 'TV special' : 'Series', s.year && (s.endYear && s.endYear !== s.year ? `${s.year}–${s.endYear}` : s.year), s.network, s.runtime && `${s.runtime} min`, statusLabel(s.status, s.seasons)].filter(Boolean).join(' · ')}</p>
           <h2 className="display text-5xl md:text-6xl">{s.title}</h2>
           {why && <p className="mt-3 flex gap-2 text-sm amb-text"><span aria-hidden>●</span>{why}</p>}
         </header>
@@ -83,6 +83,25 @@ export function Detail({ show, tmdb, region, why, actions, footer }: { show: Sho
           {s.imdbId && <a className="underline-offset-4 hover:text-paper hover:underline" href={`https://www.imdb.com/title/${s.imdbId}/`} target="_blank" rel="noreferrer">IMDb ↗</a>}
           {s.tmdbId && <a className="underline-offset-4 hover:text-paper hover:underline" href={`https://www.themoviedb.org/tv/${s.tmdbId}`} target="_blank" rel="noreferrer">TMDB ↗</a>}
         </div>
+        {more && more.length > 0 && onMore && (
+          <div>
+            <h3 className="eyebrow mb-3">More like this</h3>
+            <ul className="-mx-5 flex snap-x gap-3 overflow-x-auto px-5 pb-2 md:-mx-8 md:px-8">
+              {more.map(c => (
+                <li key={c.tmdbId} className="w-24 shrink-0 snap-start">
+                  <button onClick={() => onMore(c)} className="group block w-full text-left" aria-label={`${c.title}${c.year ? `, ${c.year}` : ''}`}>
+                    <div className="relative aspect-[2/3] overflow-hidden rounded-lg bg-paper/5 ring-1 ring-line transition group-hover:ring-cue">
+                      <div aria-hidden className="flex h-full items-end p-2 text-xs">{c.title}</div>
+                      {c.poster && <img src={c.poster} alt="" loading="lazy" className="absolute inset-0 h-full w-full object-cover" />}
+                    </div>
+                    <p className="mt-1.5 truncate text-xs text-paper/75">{c.title}</p>
+                  </button>
+                </li>
+              ))}
+            </ul>
+          </div>
+        )}
+
         {footer && <div className="border-t border-line pt-6">{footer}</div>}
       </div>
     </article>

@@ -53,3 +53,12 @@ test('an upcoming season does not hide an earlier one in the catch-up window; ma
   assert.deepEqual(newSeasons([show(1)], map, [], now, '2026-10-01').map(x => x.n), [3])
   assert.deepEqual(newSeasons([show(1)], map, ['1:3'], now, '2026-10-01').map(x => x.n), [4])
 })
+
+test('👎 shows get no season checks or alerts; later lists premieres past the window', () => {
+  const s = (id: string, tmdbId: number, vote?: 1 | -1): Show => ({ id, tmdbId, title: id, kind: 'series', genres: [], vote })
+  const map = { 1: { s: [[2, '2026-12-01']] as [number, string][], at: 0 }, 2: { s: [[2, '2026-12-01']] as [number, string][], at: 0 }, 3: { s: [[3, '2027-03-01']] as [number, string][], at: 0 } }
+  const lib = [s('A', 1), s('B', 2, -1), s('C', 3)]
+  assert.deepEqual(newSeasons(lib, map, [], now).map(x => x.show.id), ['A'])
+  assert.deepEqual(newSeasons(lib, map, [], now, undefined, true).map(x => x.show.id), ['C'])
+  assert.deepEqual(due(lib, {}, now.getTime()), [1, 3])
+})

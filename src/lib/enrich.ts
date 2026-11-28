@@ -1,4 +1,4 @@
-import type { Candidate, Show } from './types'
+import type { Candidate, Provider, RecInfo, Show } from './types'
 
 /** Calls a TMDB v3 path (e.g. "/tv/1399") and returns parsed JSON. */
 export type Tmdb = (path: string) => Promise<any>
@@ -40,11 +40,24 @@ export const toCandidate = (r: any, genreMap: Record<number, string>): Candidate
   votes: r.vote_count || undefined,
 })
 
+/** Subscription (or free) services for one country from a TMDB response with watch/providers appended. */
+const providersOf = (d: any, region: string): Provider[] => {
+  const prov = d['watch/providers']?.results?.[region]
+  return (prov?.flatrate ?? prov?.free ?? prov?.ads ?? []).slice(0, 6).map((p: any) => ({ name: p.provider_name, logo: img(p.logo_path, 'w92')! }))
+}
+
+export const recInfoOf = (d: any, region: string, now = Date.now()): RecInfo => ({ st: d.status || undefined, n: d.number_of_seasons || undefined, p: providersOf(d, region), r: region, at: now })
+
+/** "Ended · 2 seasons", "Canceled · 1 season", "Returning · 4 seasons". */
+export function statusLabel(st?: string, n?: number) {
+  const s = st === 'Returning Series' ? 'Returning' : st === 'In Production' || st === 'Planned' ? 'Upcoming' : st
+  return [s, n && `${n} season${n === 1 ? '' : 's'}`].filter(Boolean).join(' · ')
+}
+
 /** Full TMDB detail for a TV id, merged onto `base`. */
 export async function tmdbDetails(tmdb: Tmdb, id: number, base: Show, genreMap: Record<number, string>, region: string): Promise<Show> {
   const d = await tmdb(`/tv/${id}?append_to_response=videos,watch/providers,recommendations,external_ids`)
   const trailer = d.videos?.results?.find((v: any) => v.site === 'YouTube' && v.type === 'Trailer') ?? d.videos?.results?.find((v: any) => v.site === 'YouTube')
-  const prov = d['watch/providers']?.results?.[region]
   return {
     ...base,
     tmdbId: id,
@@ -60,7 +73,9 @@ export async function tmdbDetails(tmdb: Tmdb, id: number, base: Show, genreMap: 
     backdrop: img(d.backdrop_path, 'w1280') ?? base.backdrop,
     network: d.networks?.[0]?.name,
     providersRegion: region,
-    providers: (prov?.flatrate ?? prov?.free ?? prov?.ads ?? []).slice(0, 6).map((p: any) => ({ name: p.provider_name, logo: img(p.logo_path, 'w92')! })),
+    providers: providersOf(d, region),
+    status: d.status || undefined,
+    seasons: d.number_of_seasons || undefined,
     trailer: trailer?.key,
     recs: (d.recommendations?.results ?? []).slice(0, 20).map((r: any) => toCandidate(r, genreMap)),
   }

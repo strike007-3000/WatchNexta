@@ -4,7 +4,7 @@ import { enrichShow, img, pool, probeTmdb, stripTags, tmdbDetails, type Tmdb } f
 import type { Library, Show } from '../lib/types'
 import { ask, PRESETS, presetOf, type AiSettings } from '../services/aiRecommender'
 
-export interface Settings { tmdbToken?: string; region: string; ai: AiSettings }
+export interface Settings { tmdbToken?: string; region: string; ai: AiSettings; services?: string[] }
 
 const Btn = ({ primary, ...p }: React.ButtonHTMLAttributes<HTMLButtonElement> & { primary?: boolean }) => (
   <button {...p} className={`min-h-11 rounded-full px-5 text-sm font-medium transition active:scale-[0.97] disabled:opacity-40 ${primary ? 'amb-bg text-ink hover:brightness-110' : 'bg-paper/8 ring-1 ring-line hover:bg-paper/15'} ${p.className ?? ''}`} />
@@ -135,8 +135,8 @@ export function AddShow({ tmdb, region, owned, onAdd }: { tmdb: Tmdb | null; reg
 
 /* ------------------------------------------------------------------ Settings */
 
-export function SettingsPanel({ s, set, hasProxy, onResetDismissed, onExport, onClear, local, onRematch }: {
-  s: Settings; set: (s: Settings) => void; hasProxy: boolean; onResetDismissed: () => void; onExport: () => void; onClear: () => void; local: boolean
+export function SettingsPanel({ s, set, hasProxy, onResetDismissed, onExport, onClear, local, onRematch, providerNames = [] }: {
+  providerNames?: string[]; s: Settings; set: (s: Settings) => void; hasProxy: boolean; onResetDismissed: () => void; onExport: () => void; onClear: () => void; local: boolean
   onRematch?: () => Promise<{ found: number; of: number }>
 }) {
   const [rematched, setRematched] = useState('')
@@ -156,6 +156,16 @@ export function SettingsPanel({ s, set, hasProxy, onResetDismissed, onExport, on
         <Field label="Streaming country" hint="Two-letter code, e.g. US, GB, IN, DE.">
           <input className={`${input} num uppercase`} maxLength={2} value={s.region} onChange={e => set({ ...s, region: e.target.value.toUpperCase() })} />
         </Field>
+        {providerNames.length > 0 && <fieldset className="space-y-2">
+          <legend className="text-sm font-medium">My services</legend>
+          <p className="text-sm text-dim">Pick what you subscribe to, then use “On my services” to see only shows you can watch now.</p>
+          <div className="flex flex-wrap gap-2">
+            {providerNames.map(n => { const on = s.services?.includes(n); return (
+              <button key={n} type="button" aria-pressed={on} onClick={() => set({ ...s, services: on ? s.services!.filter(x => x !== n) : [...(s.services ?? []), n] })}
+                className={`min-h-10 rounded-full px-3.5 text-sm ring-1 transition ${on ? 'bg-paper text-ink ring-paper' : 'ring-line text-paper/75 hover:text-paper'}`}>{n}</button>
+            ) })}
+          </div>
+        </fieldset>}
       </section>
 
       <section className="space-y-4">

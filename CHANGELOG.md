@@ -4,6 +4,15 @@ All notable changes to WatchCue. Newest first.
 
 ## 2026-11-28
 
+### Added
+- 👍 Loved it / 👎 Dropped on each library show. 👍 counts double for recommendations; 👎 pushes its picks down and stops new-season alerts for it. Kept when you re-import.
+- Show status and season count (e.g. "Ended · 2 seasons") in the detail sheet and on swipe cards.
+- Undo for swipes in For you: the Undo button or `Z` brings back your last few saves or skips.
+- My services: pick your streaming services in Settings, then use "On my services" in Library, For you and Up next.
+- "More like this" strip in a library show's detail sheet, from TMDB recommendations already stored with the show.
+- "Coming later" on the New tab: confirmed premieres more than two weeks out.
+- One-tap mood chips (Short & finished, Light & funny, Dark thriller, Hidden gem) for AI re-rank.
+
 ### Fixed
 - Saved values with the wrong shape are rejected by the server and ignored by the browser instead of crashing every synced device.
 - Streaming services are tagged with their country and refetched when it differs or the saved list is empty.

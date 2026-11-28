@@ -87,4 +87,4 @@ export function useLocal<T>(key: string, initial: T) {
   return [v, setV, ready] as const
 }
 
-export const KEYS = { library: 'wc:library', upNext: 'wc:upNext', dismissed: 'wc:dismissed', settings: 'wc:settings', seasons: 'wc:seasons', seasonDismissed: 'wc:seasonDismissed', visits: 'wc:visits' }
+export const KEYS = { library: 'wc:library', upNext: 'wc:upNext', dismissed: 'wc:dismissed', settings: 'wc:settings', seasons: 'wc:seasons', seasonDismissed: 'wc:seasonDismissed', visits: 'wc:visits', recInfo: 'wc:recInfo' }

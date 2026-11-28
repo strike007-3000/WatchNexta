@@ -69,3 +69,18 @@ test('filters: all vs any genres, and skip leaves a facet out for its own counts
   assert.equal(pass(s, { ...NO_FILTERS, ratings: [9], decades: [2010, 2010] }), true)
   assert.equal(pass(s, { ...NO_FILTERS, decades: [2020, 2020] }), false)
 })
+
+test('👍 doubles a show\'s vote; 👎 pushes its picks down and never explains a pick', async () => {
+  const { showWeight } = await import('./score.ts')
+  const { mergeLibrary } = await import('./library.ts')
+  const { statusLabel } = await import('./enrich.ts')
+  assert.equal(showWeight({ ...show('A', 1, []), vote: 1 }), 2)
+  const lib = [show('A', 1, [c(5), c(6)]), { ...show('B', 2, [c(6), c(7)]), vote: -1 as const }]
+  const ids = recommend(lib).map(r => r.tmdbId)
+  assert.deepEqual(ids, [5, 6], 'B-only pick 7 dropped; shared pick 6 ranked below 5')
+  assert.ok(recommend(lib).every(r => r.because.every(b => b.title !== 'B')))
+  const merged = mergeLibrary({ generatedAt: '', region: 'US', source: 'csv', shows: [{ ...show('A', 1, []), vote: 1 }] }, { generatedAt: '', region: 'US', source: 'csv', shows: [show('A', 1, [])] })
+  assert.equal(merged.shows[0].vote, 1, 're-import keeps your vote')
+  assert.equal(statusLabel('Canceled', 1), 'Canceled · 1 season')
+  assert.equal(statusLabel('Returning Series', 4), 'Returning · 4 seasons')
+})

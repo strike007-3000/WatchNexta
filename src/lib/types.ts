@@ -37,7 +37,13 @@ export interface Show {
   providersRegion?: string // country `providers` was fetched for
   trailer?: string // YouTube key
   recs?: Candidate[]
+  status?: string // TMDB: Returning Series, Ended, Canceled…
+  seasons?: number
+  vote?: 1 | -1 // 👍 counts double for recommendations; 👎 = dropped: votes against its picks, no season alerts
 }
+
+/** Status, season count and streaming services for a show not in the library, cached a week per country. */
+export interface RecInfo { st?: string; n?: number; p: Provider[]; r: string; at: number }
 
 export interface Library {
   generatedAt: string

@@ -8,6 +8,7 @@ export const SHAPES: Record<string, (v: unknown) => boolean> = {
   'wc:seasonDismissed': v => Array.isArray(v) && v.every(x => typeof x === 'string'),
   'wc:seasons': isObj,
   'wc:visits': isObj,
+  'wc:recInfo': isObj,
   'wc:settings': v => isObj(v) && isObj((v as { ai?: unknown }).ai),
 }
 export const validShape = (key: string, v: unknown) => SHAPES[key]?.(v) ?? false

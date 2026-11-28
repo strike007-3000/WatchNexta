@@ -8,12 +8,12 @@ import { PosterGrid, type Tile } from './components/PosterGrid'
 import { Sheet } from './components/Sheet'
 import { TasteDNA } from './components/TasteDNA'
 import { NO_FILTERS, pass, type Filters } from './lib/filters'
-import { enrichShow, pool, probeTmdb, tmdbClient, tmdbDetails } from './lib/enrich'
+import { enrichShow, pool, probeTmdb, recInfoOf, tmdbClient, tmdbDetails } from './lib/enrich'
 import { due, newSeasons, nextVisits, providersIn, seasonInfo, seasonLabel, today, type SeasonMap, type Visits } from './lib/seasons'
 import { mergeLibrary } from './lib/library'
 import { recommend } from './lib/score'
 import { KEYS, useLocal } from './lib/store'
-import type { Library, Rec, Show } from './lib/types'
+import type { Candidate, Library, Provider, Rec, RecInfo, Show } from './lib/types'
 import { rerank } from './services/aiRecommender'
 
 type Tab = 'library' | 'seasons' | 'foryou' | 'upnext'
@@ -22,6 +22,8 @@ type Open = { kind: 'show'; id: string } | { kind: 'rec'; rec: Rec; from: 'deck'
 const recToShow = (r: Rec): Show => ({ id: `tmdb:${r.tmdbId}`, tmdbId: r.tmdbId, title: r.title, kind: 'series', year: r.year, genres: r.genres, tmdbRating: r.rating, overview: r.overview, poster: r.poster, backdrop: r.backdrop })
 const SORTS = { rating: 'Top rated', year: 'Newest', title: 'A–Z' } as const
 const score = (s: Show) => s.yourRating ?? s.imdbRating ?? s.tmdbRating ?? 0
+const MOODS = ['Short & finished', 'Light & funny', 'Dark thriller', 'Hidden gem']
+const WEEK = 7 * 864e5
 
 export default function App() {
   const [settings, setSettings, settingsReady] = useLocal<Settings>(KEYS.settings, { region: '', ai: { preset: '' } })
@@ -35,6 +37,8 @@ export default function App() {
   useEffect(() => { if (visitsReady) setVisits(v => nextVisits(v, today())) }, [visitsReady, wake]) // eslint-disable-line react-hooks/exhaustive-deps
   const [upNext, setUpNext] = useLocal<Rec[]>(KEYS.upNext, [])
   const [dismissed, setDismissed] = useLocal<number[]>(KEYS.dismissed, [])
+  const [recInfo, setRecInfo, infoReady] = useLocal<Record<number, RecInfo>>(KEYS.recInfo, {})
+  const [onMine, setOnMine] = useState(false)
   const [siteLib, setSiteLib] = useState<Library | null>(null)
   const [loading, setLoading] = useState(true)
   const [hasProxy, setHasProxy] = useState(false)
@@ -87,17 +91,35 @@ export default function App() {
     addShow(s)
   }
 
-  const visible = useMemo(() => {
-    const out = shows.filter(s => pass(s, f))
-    return out.sort(sort === 'title' ? (a, b) => a.title.localeCompare(b.title) : sort === 'year' ? (a, b) => (b.year ?? 0) - (a.year ?? 0) : (a, b) => score(b) - score(a))
-  }, [shows, f, sort])
+  const mine = useMemo(() => new Set(settings.services ?? []), [settings.services])
+  const mineOn = onMine && mine.size > 0
+  const onSvc = (p?: Provider[]) => !!p?.some(x => mine.has(x.name))
+  const infoHere = (id: number) => (recInfo[id]?.r === region ? recInfo[id] : undefined)
 
-  const recs = useMemo(() => {
+  const visible = useMemo(() => {
+    const out = shows.filter(s => pass(s, f) && (!mineOn || onSvc(providersIn(s, region, lib?.region))))
+    return out.sort(sort === 'title' ? (a, b) => a.title.localeCompare(b.title) : sort === 'year' ? (a, b) => (b.year ?? 0) - (a.year ?? 0) : (a, b) => score(b) - score(a))
+  }, [shows, f, sort, mineOn, mine, region, lib?.region]) // eslint-disable-line react-hooks/exhaustive-deps -- onSvc reads mine
+
+  const allRecs = useMemo(() => {
     const r = recommend(shows, new Set([...dismissed, ...upNext.map(u => u.tmdbId)]))
     if (!aiOrder) return r
     const pos = new Map(aiOrder.map((id, i) => [id, i]))
     return [...r].sort((a, b) => (pos.get(a.tmdbId) ?? 1e3) - (pos.get(b.tmdbId) ?? 1e3))
   }, [shows, dismissed, upNext, aiOrder])
+  const recs = useMemo(() => (mineOn ? allRecs.filter(r => onSvc(infoHere(r.tmdbId)?.p)) : allRecs), [allRecs, mineOn, mine, recInfo, region]) // eslint-disable-line react-hooks/exhaustive-deps
+
+  // Status, seasons and services for Up next and the top picks; the top 60 when filtering by service, so the deck has enough to show.
+  const infoIds = [...new Set([...upNext, ...allRecs.slice(0, mineOn ? 60 : 10)].map(r => r.tmdbId))].join()
+  useEffect(() => {
+    if (!tmdb || !infoReady) return
+    const now = Date.now(), ids = infoIds.split(',').filter(Boolean).map(Number).filter(id => { const i = recInfo[id]; return !i || i.r !== region || now - i.at > WEEK })
+    if (!ids.length) return
+    let live = true
+    pool(ids, 4, id => tmdb(`/tv/${id}?append_to_response=watch/providers`).then(d => [id, recInfoOf(d, region)] as const, () => null))
+      .then(rs => { if (live) setRecInfo(m => Object.fromEntries([...Object.entries(m).filter(([, v]) => now - v.at < WEEK), ...rs.filter(r => r !== null)])) })
+    return () => { live = false }
+  }, [tmdb, infoReady, infoIds, region]) // eslint-disable-line react-hooks/exhaustive-deps -- recInfo is written here
 
   // Once a day per show, ask TMDB for its next season. Runs in the background; failures just retry tomorrow's check.
   useEffect(() => {
@@ -113,6 +135,7 @@ export default function App() {
   // Aired since your last visit: the catch-up for days the app was closed.
   const away = visits.prev ? fresh.filter(x => x.days < 0 && x.air >= visits.prev!) : []
   const now = fresh.filter(x => !away.includes(x))
+  const later = useMemo(() => newSeasons(shows, seasonMap, seasonHidden, new Date(), undefined, true).filter(x => !fresh.some(y => y.show.id === x.show.id)), [shows, seasonMap, seasonHidden, fresh])
   const seasonTiles = (xs: typeof fresh): Tile[] => xs.map(x => ({ key: x.show.id, title: x.show.title, poster: x.show.poster, sub: seasonLabel(x, providersIn(x.show, region, lib?.region)?.[0]?.name) }))
 
   const byId = useMemo(() => new Map(shows.map(s => [s.id, s])), [shows])
@@ -136,13 +159,13 @@ export default function App() {
   const dismiss = (r: Rec) => setDismissed(d => [...new Set([...d, r.tmdbId])])
   const close = useCallback(() => setOpen(null), [])
 
-  async function runAi(e: React.FormEvent) {
-    e.preventDefault()
-    setAiState({ busy: true })
+  async function runAi(e?: React.FormEvent, ask = aiAsk) {
+    e?.preventDefault()
+    setAiAsk(ask); setAiState({ busy: true })
     try {
-      const top = recommend(shows, new Set([...dismissed, ...upNext.map(u => u.tmdbId)])).slice(0, 40)
-      const liked = [...shows].sort((a, b) => score(b) - score(a)).map(s => s.yourRating ? `${s.title} (${s.yourRating}/10)` : s.title)
-      const picks = await rerank(settings.ai, aiAsk, liked, top.map(r => ({ id: r.tmdbId, title: r.title, genres: r.genres, year: r.year })))
+      const top = (mineOn ? recs : allRecs).slice(0, 40)
+      const liked = [...shows].filter(s => s.vote !== -1).sort((a, b) => (b.vote ?? 0) - (a.vote ?? 0) || score(b) - score(a)).map(s => s.yourRating ? `${s.title} (${s.yourRating}/10)` : s.vote === 1 ? `${s.title} (loved)` : s.title)
+      const picks = await rerank(settings.ai, ask, liked, top.map(r => ({ id: r.tmdbId, title: r.title, genres: r.genres, year: r.year })))
       setAiOrder(picks.map(p => p.id)); setAiWhy(Object.fromEntries(picks.map(p => [p.id, p.why]))); setAiState({})
     } catch (err) { setAiState({ err: (err as Error).message }) }
   }
@@ -153,10 +176,17 @@ export default function App() {
   }, [shows])
 
   const libTiles: Tile[] = visible.map(s => ({ key: s.id, title: s.title, year: s.year, poster: s.poster, rating: s.imdbRating ?? s.tmdbRating, mine: s.yourRating, badge: s.kind === 'mini' ? 'Mini' : s.kind === 'special' ? 'Special' : undefined }))
-  const upTiles: Tile[] = upNext.map(r => ({ key: String(r.tmdbId), title: r.title, year: r.year, poster: r.poster, rating: r.rating }))
+  const upTiles: Tile[] = upNext.filter(r => !mineOn || onSvc(infoHere(r.tmdbId)?.p)).map(r => ({ key: String(r.tmdbId), title: r.title, year: r.year, poster: r.poster, rating: r.rating, sub: [infoHere(r.tmdbId)?.p.find(p => mine.has(p.name))?.name, infoHere(r.tmdbId)?.st === 'Canceled' && 'Canceled'].filter(Boolean).join(' · ') || undefined }))
   const openShow = open?.kind === 'show' ? byId.get(open.id) : undefined
   const openNew = fresh.find(x => x.show.id === openShow?.id)
   // Saved providers may be for another country; tag them so Detail refetches for this one.
+  const ownedIds = useMemo(() => new Set([...shows.map(s => s.tmdbId), ...dismissed]), [shows, dismissed])
+  const moreLike = openShow?.recs?.filter(c => !ownedIds.has(c.tmdbId)).slice(0, 12)
+  const openCandidate = (c: Candidate) => setOpen({ kind: 'rec', rec: upNext.find(u => u.tmdbId === c.tmdbId) ?? { ...c, score: 0, because: openShow ? [{ title: openShow.title }] : [] }, from: upNext.some(u => u.tmdbId === c.tmdbId) ? 'upnext' : 'deck' })
+  const vote = (v: 1 | -1) => openShow && saveShows(cur => cur.map(s => (s.id === openShow.id ? { ...s, vote: s.vote === v ? undefined : v } : s)))
+  const servicesChip = mine.size > 0 && (
+    <button onClick={() => setOnMine(m => !m)} aria-pressed={onMine} className={`min-h-11 rounded-full px-4 text-sm ring-1 transition ${onMine ? 'bg-paper text-ink ring-paper' : 'bg-ink-2/70 text-paper/75 ring-line hover:text-paper'}`}>On my services</button>
+  )
   const openShowHere = useMemo(() => openShow && { ...openShow, providers: providersIn(openShow, region, lib?.region), providersRegion: providersIn(openShow, region, lib?.region) ? region : undefined }, [openShow, region, lib?.region])
 
   const tabs: [Tab, string, number?][] = [['library', 'Library', shows.length], ['seasons', 'New', fresh.length], ['foryou', 'For you'], ['upnext', 'Up next', upNext.length]]
@@ -220,6 +250,7 @@ export default function App() {
                   <button key={k} onClick={() => setSort(k)} aria-pressed={sort === k} className={`min-h-11 rounded-full px-3.5 text-sm transition ${sort === k ? 'bg-paper text-ink' : 'text-paper/70 hover:text-paper'}`}>{SORTS[k]}</button>
                 ))}
               </div>
+              {servicesChip}
             </div>
             <PosterGrid tiles={libTiles} onFocus={onFocus} onOpen={id => setOpen({ kind: 'show', id })}
               empty={<p className="py-20 text-center text-dim">No shows match these filters. <button className="amb-text underline" onClick={() => setF(NO_FILTERS)}>Reset filters</button></p>} />
@@ -235,6 +266,10 @@ export default function App() {
             </>}
             <PosterGrid tiles={seasonTiles(now)} onFocus={onFocus} onOpen={id => setOpen({ kind: 'show', id })}
               empty={away.length > 0 ? null : <p className="py-20 text-center text-dim">No new seasons from your library in the past or next two weeks.{!tmdb && ' Season dates need TMDB.'}</p>} />
+            {later.length > 0 && <>
+              <h2 className="eyebrow mb-4 mt-12">Coming later</h2>
+              <PosterGrid tiles={seasonTiles(later)} onFocus={onFocus} onOpen={id => setOpen({ kind: 'show', id })} />
+            </>}
           </section>
         ) : tab === 'foryou' ? (
           <section className="grid gap-6 md:grid-cols-[1fr_minmax(0,28rem)] pt-6 md:gap-16 md:pt-10">
@@ -242,6 +277,7 @@ export default function App() {
               <p className="eyebrow mb-4">For you</p>
               <h1 className="display text-[clamp(3rem,9vw,4.5rem)]">Your next<br className="hidden md:block" /> <span className="amb-text">binge.</span></h1>
               <p className="mt-5 hidden max-w-sm text-paper/70 md:block">Picked from what people who watched your shows went on to watch. Swipe right to save to Up next, left to skip.</p>
+              {servicesChip && <div className="mt-5">{servicesChip}</div>}
               {!recs.length && !tmdb && <p className="mt-4 max-w-sm text-sm text-cue">Recommendations need TMDB. Add a free read access token in Settings, then re-import.</p>}
               {settings.ai.preset && (
                 <form onSubmit={runAi} className="mt-8 max-w-sm space-y-3">
@@ -250,17 +286,22 @@ export default function App() {
                     <input id="ai" value={aiAsk} onChange={e => setAiAsk(e.target.value)} placeholder="Short, funny, like Gullak" className="min-h-11 flex-1 rounded-full bg-ink-2/70 px-4 text-sm ring-1 ring-line placeholder:text-dim focus:outline-none focus:ring-2 focus:ring-cue" />
                     <button disabled={aiState.busy} className="min-h-11 rounded-full amb-bg px-4 text-sm font-medium text-ink disabled:opacity-50">{aiState.busy ? 'Thinking…' : 'Re-rank'}</button>
                   </div>
+                  <div className="flex flex-wrap gap-2">
+                    {MOODS.map(m => <button key={m} type="button" disabled={aiState.busy} onClick={() => runAi(undefined, m)} className="min-h-10 rounded-full px-3.5 text-sm text-paper/75 ring-1 ring-line hover:text-paper disabled:opacity-50">{m}</button>)}
+                  </div>
                   {aiOrder && <button type="button" onClick={() => { setAiOrder(null); setAiWhy({}) }} className="text-xs text-dim underline">Back to the standard order</button>}
                   {aiState.err && <p role="alert" className="text-sm text-cut">{aiState.err}</p>}
                 </form>
               )}
             </div>
-            <ForYouDeck recs={recs} why={aiWhy} onSave={save} onDismiss={dismiss} onOpen={r => setOpen({ kind: 'rec', rec: r, from: 'deck' })} />
+            <ForYouDeck key={String(mineOn)} recs={recs} why={aiWhy} info={recInfo} mine={mineOn ? mine : undefined} onSave={save} onDismiss={dismiss} onOpen={r => setOpen({ kind: 'rec', rec: r, from: 'deck' })}
+              onUndo={(r, saved) => saved ? setUpNext(u => u.filter(x => x.tmdbId !== r.tmdbId)) : setDismissed(d => d.filter(id => id !== r.tmdbId))} />
           </section>
         ) : (
           <section className="pt-10">
             <p className="eyebrow mb-4">Up next</p>
             <h1 className="display mb-10 text-[clamp(3rem,9vw,4.5rem)]">Saved for <span className="amb-text">later.</span></h1>
+            {servicesChip && <div className="-mt-4 mb-6">{servicesChip}</div>}
             <PosterGrid tiles={upTiles} onFocus={onFocus} onOpen={k => { const r = upNext.find(u => String(u.tmdbId) === k); if (r) setOpen({ kind: 'rec', rec: r, from: 'upnext' }) }}
               empty={<p className="py-20 text-center text-dim">Nothing saved yet. <button className="amb-text underline" onClick={() => setTab('foryou')}>Swipe through your picks</button></p>} />
           </section>
@@ -279,14 +320,19 @@ export default function App() {
       )}
 
       <Sheet open={!!openShow} onClose={close} label={openShow?.title ?? 'Show'} wide>
-        {openShowHere && <Detail show={openShowHere} tmdb={tmdb} region={region} actions={openNew && (
-          <div className="flex flex-wrap items-center gap-3">
+        {openShowHere && <Detail show={openShowHere} tmdb={tmdb} region={region} more={moreLike} onMore={openCandidate} actions={<div className="space-y-4">
+          {openNew && <div className="flex flex-wrap items-center gap-3">
             <button onClick={() => { setSeasonHidden(h => [...h, `${openNew.show.tmdbId}:${openNew.n}`]); close() }} className="min-h-11 rounded-full amb-bg px-5 text-sm font-medium text-ink">
               {openNew.days <= 0 ? `I've watched S${openNew.n}` : `Skip S${openNew.n}`}
             </button>
             <span className="text-sm text-dim">Removes it from New seasons until S{openNew.n + 1}.</span>
+          </div>}
+          <div className="flex flex-wrap items-center gap-2" role="group" aria-label="How did you feel about it?">
+            <button onClick={() => vote(1)} aria-pressed={openShow?.vote === 1} className={`min-h-11 rounded-full px-4 text-sm ring-1 transition ${openShow?.vote === 1 ? 'amb-bg font-medium text-ink ring-transparent' : 'ring-line text-paper/80 hover:text-paper'}`}>👍 Loved it</button>
+            <button onClick={() => vote(-1)} aria-pressed={openShow?.vote === -1} className={`min-h-11 rounded-full px-4 text-sm ring-1 transition ${openShow?.vote === -1 ? 'bg-cut font-medium text-ink ring-transparent' : 'ring-line text-paper/80 hover:text-cut'}`}>👎 Dropped / not for me</button>
+            <span className="text-xs text-dim">{openShow?.vote === 1 ? 'Counts double for your picks.' : openShow?.vote === -1 ? 'Pushes its picks down; no season alerts.' : ''}</span>
           </div>
-        )} footer={<div className="flex flex-wrap gap-6">
+        </div>} footer={<div className="flex flex-wrap gap-6">
           <button onClick={() => { setRemoved({ show: openShow!, at: shows.indexOf(openShow!) }); saveShows(cur => cur.filter(s => s.id !== openShowHere.id)); close() }} className="text-sm text-dim underline-offset-4 hover:text-cut hover:underline">Remove from library</button>
         </div>} />}
       </Sheet>
@@ -322,7 +368,7 @@ export default function App() {
         <AddShow tmdb={tmdb} region={region} owned={new Set(shows.flatMap(s => [s.id, `tmdb:${s.tmdbId}`]))} onAdd={s => { addShow(s); setFocus(s.id); close(); setTab('library') }} />
       </Sheet>
       <Sheet open={open?.kind === 'settings'} onClose={close} label="Settings">
-        <SettingsPanel s={{ ...settings, region }} set={setSettings} hasProxy={hasProxy} local={!!localLib} onRematch={tmdb ? rematch : undefined}
+        <SettingsPanel providerNames={[...new Set([...shows.flatMap(s => providersIn(s, region, lib?.region) ?? []), ...Object.values(recInfo).filter(i => i.r === region).flatMap(i => i.p)].map(p => p.name))].sort()} s={{ ...settings, region }} set={setSettings} hasProxy={hasProxy} local={!!localLib} onRematch={tmdb ? rematch : undefined}
           onResetDismissed={() => setDismissed([])} onClear={() => { setLocalLib(null); close() }}
           onExport={() => { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([JSON.stringify(lib, null, 1)], { type: 'application/json' })); a.download = 'watchcue-library.json'; a.click() }} />
       </Sheet>

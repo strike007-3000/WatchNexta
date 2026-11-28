@@ -1,7 +1,7 @@
 import type { Rec, Show } from './types'
 
-/** How much a watched show "votes" for its recommendations. Unrated = 1; 10/10 = 3; 4/10 or lower = no vote. */
-export const showWeight = (s: Show) => (s.yourRating == null ? 1 : Math.max(0, 1 + (s.yourRating - 6) / 2))
+/** How much a watched show "votes" for its recommendations. Unrated = 1; 10/10 = 3; 4/10 or lower = no vote. 👍 doubles it; 👎 votes against. */
+export const showWeight = (s: Show) => (s.vote === -1 ? -0.5 : (s.vote === 1 ? 2 : 1) * (s.yourRating == null ? 1 : Math.max(0, 1 + (s.yourRating - 6) / 2)))
 
 /** Genre share across the library, e.g. { Drama: 0.8, Crime: 0.4 }. */
 export function genreAffinity(shows: Show[]): Record<string, number> {
@@ -29,12 +29,13 @@ export function recommend(shows: Show[], exclude: Set<number> = new Set()): Rec[
       const add = w * (1 - i / 25)
       const r = acc.get(c.tmdbId) ?? { ...c, score: 0, because: [], contrib: new Map() }
       r.score += add
-      r.contrib.set(s.title, { c: add, yourRating: s.yourRating })
+      if (add > 0) r.contrib.set(s.title, { c: add, yourRating: s.yourRating })
       acc.set(c.tmdbId, r)
     })
   }
 
   return [...acc.values()]
+    .filter(r => r.contrib.size) // only 👎 shows point here
     .map(({ contrib, ...r }) => {
       const fit = r.genres.length ? r.genres.reduce((t, g) => t + (aff[g.split(/[ &]/)[0]] ?? 0), 0) / r.genres.length : 0
       const quality = r.rating && (r.votes ?? 0) >= 50 ? (r.rating - 7) * 0.3 : 0

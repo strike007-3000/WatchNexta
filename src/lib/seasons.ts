@@ -23,7 +23,7 @@ export function seasonInfo(d: any, now = Date.now()): SeasonInfo {
 export function due(shows: Show[], map: SeasonMap, now = Date.now()): number[] {
   const thisYear = new Date(now).getFullYear()
   return shows.flatMap(s => {
-    if (!s.tmdbId) return []
+    if (!s.tmdbId || s.vote === -1) return []
     const m = map[s.tmdbId]
     if (m && now - m.at < DAY) return []
     if (s.endYear && s.endYear < thisYear - 1) return []
@@ -41,23 +41,25 @@ export interface Visits { prev?: string; last?: string }
 /** A show's saved streaming services, or undefined if they were fetched for another country. Old shows fall back to the library's country. */
 export const providersIn = (s: Show, region: string, libRegion?: string) => ((s.providersRegion ?? libRegion) === region ? s.providers : undefined)
 
-/** Shows whose season 2+ premieres within ±WINDOW_DAYS of today (or back to `since`, your last visit, if earlier) and isn't dismissed, soonest first. */
-export function newSeasons(shows: Show[], map: SeasonMap, dismissed: string[], now = new Date(), since?: string): NewSeason[] {
+/** Shows whose season 2+ premieres within ±WINDOW_DAYS of today (or back to `since`, your last visit, if earlier) and isn't dismissed, soonest first. `later` instead returns premieres further out than WINDOW_DAYS. */
+export function newSeasons(shows: Show[], map: SeasonMap, dismissed: string[], now = new Date(), since?: string, later = false): NewSeason[] {
   const t = today(now), hide = new Set(dismissed)
   const back = Math.min(365, Math.max(WINDOW_DAYS, since ? daysBetween(since, t) : 0))
+  const inRange = (days: number) => (later ? days > WINDOW_DAYS : days <= WINDOW_DAYS && -days <= back)
   return shows.flatMap(show => {
+    if (show.vote === -1) return []
     const m = show.tmdbId ? map[show.tmdbId] : undefined
     // Earliest season in the window you haven't marked: watch S3 first, then S4 appears.
     const hit = (m ? seasonsOf(m) : [])
       .map(([n, air]) => ({ n, air, days: daysBetween(t, air) }))
-      .filter(x => x.days <= WINDOW_DAYS && -x.days <= back && !hide.has(`${show.tmdbId}:${x.n}`))
+      .filter(x => inRange(x.days) && !hide.has(`${show.tmdbId}:${x.n}`))
       .sort((a, b) => a.n - b.n)[0]
     return hit ? [{ show, ...hit }] : []
   }).sort((a, b) => a.air.localeCompare(b.air))
 }
 
 export function seasonLabel(x: NewSeason, on = x.show.providers?.[0]?.name) {
-  const when = x.days > 1 ? `airs ${new Date(x.air + 'T00:00').toLocaleDateString(undefined, { month: 'short', day: 'numeric' })}`
+  const when = x.days > 1 ? `airs ${new Date(x.air + 'T00:00').toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: x.days > 300 ? 'numeric' : undefined })}`
     : x.days === 1 ? 'airs tomorrow' : x.days === 0 ? 'airs today' : x.days === -1 ? 'aired yesterday' : `aired ${-x.days} days ago`
   return `S${x.n} · ${when}${on ? ` · ${on}` : ''}`
 }

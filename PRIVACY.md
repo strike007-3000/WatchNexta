@@ -6,7 +6,7 @@ WatchCue is an open-source app that runs in your browser. It has no accounts, no
 
 ## What stays on your device
 
-Everything you import or create is stored in your browser's **IndexedDB** (older versions used localStorage and are moved over automatically). That includes your library (from IMDb CSV files), Up next list, dismissed picks, cached season dates for your shows, region, TMDB token and AI settings or keys. CSV files are parsed in the browser and never uploaded.
+Everything you import or create is stored in your browser's **IndexedDB** (older versions used localStorage and are moved over automatically). That includes your library (from IMDb CSV files), Up next list, dismissed picks, cached season dates for your shows, cached status and streaming services for recommended shows, your chosen streaming services, region, TMDB token and AI settings or keys. CSV files are parsed in the browser and never uploaded.
 
 **Self-hosted sync (optional).** If whoever runs the site binds a Cloudflare KV namespace (`STORE`), your library, Up next, dismissed picks and season data are also saved there, behind the site passphrase, so they're shared across your devices. Settings, tokens and AI keys never leave the browser. Clear my library also removes the server copy.
 
