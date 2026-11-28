@@ -21,8 +21,17 @@ export function ImportPanel({ tmdb, region, onDone }: { tmdb: Tmdb | null; regio
   const [err, setErr] = useState('')
   const [over, setOver] = useState(false)
 
-  async function run(texts: string[]) {
+  async function run(texts: string[], names: string[] = []) {
     setErr('')
+    // A WatchCue export (Settings → Export library) restores as-is, no re-fetching.
+    const json = texts.filter((_, i) => names[i]?.endsWith('.json'))
+    if (json.length) {
+      try {
+        const libs = json.map(t => JSON.parse(t) as Library)
+        if (!libs.every(l => Array.isArray(l?.shows) && l.shows.every(s => typeof s?.id === 'string' && typeof s?.title === 'string'))) throw new Error()
+        return onDone({ ...libs[0], shows: libs.flatMap(l => l.shows) })
+      } catch { return setErr('That JSON file is not a WatchCue library export.') }
+    }
     const shows = parseImdbCsv(texts)
     if (!shows.length) return setErr('No TV series found. On IMDb open your list, choose Export, then drop the CSV here. Movies are skipped.')
     setProgress({ done: 0, total: shows.length })
@@ -31,13 +40,13 @@ export function ImportPanel({ tmdb, region, onDone }: { tmdb: Tmdb | null; regio
     onDone({ generatedAt: new Date().toISOString(), region, source: genreMap ? 'tmdb' : 'tvmaze', shows: out })
     setProgress(null)
   }
-  const files = async (fl: FileList | null) => fl?.length && run(await Promise.all([...fl].map(f => f.text())))
+  const files = async (fl: FileList | null) => fl?.length && run(await Promise.all([...fl].map(f => f.text())), [...fl].map(f => f.name.toLowerCase()))
 
   return (
     <div className="space-y-6 p-6 md:p-8">
       <header className="pr-10">
         <h2 className="display text-5xl">Bring your history</h2>
-        <p className="mt-3 text-[15px] text-paper/75">Export any IMDb list (watch history, watchlist or ratings) as CSV and drop it here. Several files merge into one library. Your file is read in this browser and never uploaded.</p>
+        <p className="mt-3 text-[15px] text-paper/75">Export any IMDb list (watch history, watchlist or ratings) as CSV and drop it here, or drop a WatchCue JSON export. Imports are added to your current library. Your file is read in this browser and never uploaded.</p>
       </header>
 
       {progress ? (
@@ -48,7 +57,7 @@ export function ImportPanel({ tmdb, region, onDone }: { tmdb: Tmdb | null; regio
       ) : (
         <label onDragOver={e => { e.preventDefault(); setOver(true) }} onDragLeave={() => setOver(false)} onDrop={e => { e.preventDefault(); setOver(false); files(e.dataTransfer.files) }}
           className={`grid min-h-48 cursor-pointer place-items-center rounded-2xl border-2 border-dashed p-6 text-center transition ${over ? 'border-cue bg-cue/10' : 'border-line hover:border-paper/30 hover:bg-paper/5'}`}>
-          <input type="file" accept=".csv,text/csv" multiple className="sr-only" onChange={e => files(e.target.files)} />
+          <input type="file" accept=".csv,text/csv,.json,application/json" multiple className="sr-only" onChange={e => files(e.target.files)} />
           <span><span className="display block text-3xl">Drop CSV files</span><span className="mt-1 block text-sm text-dim">or tap to choose</span></span>
         </label>
       )}
@@ -151,9 +160,9 @@ export function SettingsPanel({ s, set, hasProxy, onResetDismissed, onExport, on
 
       <section className="space-y-4">
         <h3 className="text-lg font-semibold">AI picks <span className="text-sm font-normal text-dim">optional</span></h3>
-        <p className="text-sm text-dim">AI re-ranks your recommendations and explains them. It only sees show titles and genres. {import.meta.env.PROD ? 'This site uses Cloudflare Workers AI; no key needed.' : 'Keys stay in this browser, so use a key with a spending limit.'}</p>
+        <p className="text-sm text-dim">AI re-ranks your recommendations and explains them. It sees the titles of shows you watched with your ratings, what you type, and candidate titles, years and genres. {import.meta.env.PROD ? 'This site uses Cloudflare Workers AI; no key needed.' : 'Keys stay in this browser, so use a key with a spending limit.'}</p>
         <Field label="Provider">
-          <select className={input} value={s.ai.preset} onChange={e => ai({ preset: e.target.value, model: undefined, baseUrl: undefined })}>
+          <select className={input} value={s.ai.preset} onChange={e => ai({ preset: e.target.value, model: undefined, baseUrl: undefined, apiKey: undefined /* never send one provider's key to another */ })}>
             <option value="">Off</option>
             {PRESETS.filter(x => !(import.meta.env.PROD && x.needsKey)).map(x => <option key={x.id} value={x.id}>{x.label}</option>)}
           </select>

@@ -6,13 +6,13 @@ import type { Show } from './types.ts'
 const now = new Date('2026-11-28T12:00:00')
 const show = (tmdbId: number, endYear?: number): Show => ({ id: `t${tmdbId}`, tmdbId, title: `T${tmdbId}`, kind: 'series', genres: [], endYear })
 
-test('seasonInfo picks the nearest dated season 2+, ignoring specials and season 1', () => {
+test('seasonInfo keeps every dated season 2+, ignoring specials and season 1', () => {
   const d = { last_air_date: '2026-11-20', seasons: [
     { season_number: 0, air_date: '2026-11-28' }, { season_number: 1, air_date: '2026-11-27' },
     { season_number: 2, air_date: '2025-01-01' }, { season_number: 3, air_date: '2026-12-05' }, { season_number: 4, air_date: null },
   ] }
   const i = seasonInfo(d, now.getTime())
-  assert.deepEqual([i.n, i.air, i.last], [3, '2026-12-05', '2026-11-20'])
+  assert.deepEqual([i.s, i.last], [[[2, '2025-01-01'], [3, '2026-12-05']], '2026-11-20'])
 })
 
 test('newSeasons keeps ±14 days, drops dismissed, sorts by air date', () => {
@@ -38,4 +38,18 @@ test('since: a last visit older than 14 days widens the past window; visits keep
   assert.deepEqual(nextVisits({ last: '2026-10-01' }, '2026-11-28'), { prev: '2026-10-01', last: '2026-11-28' })
   const v = { prev: '2026-10-01', last: '2026-11-28' }
   assert.equal(nextVisits(v, '2026-11-28'), v)
+})
+
+test('mergeLibrary keeps old shows, updates matches, keeps ratings the import lacks', async () => {
+  const { mergeLibrary } = await import('./library.ts')
+  const lib = (shows: Show[]) => ({ generatedAt: '', region: 'IN', source: 'csv' as const, shows })
+  const a = { ...show(1), yourRating: 9 }, b = show(2)
+  const out = mergeLibrary(lib([a, b]), lib([{ ...show(1), id: 'tt1', title: 'New title' }, show(3)]))
+  assert.deepEqual(out.shows.map(s => [s.title, s.yourRating]), [['New title', 9], ['T3', undefined], ['T2', undefined]])
+})
+
+test('an upcoming season does not hide an earlier one in the catch-up window; marking it shows the next', () => {
+  const at = now.getTime(), map = { 1: { s: [[3, '2026-10-20'], [4, '2026-12-01']] as [number, string][], at } }
+  assert.deepEqual(newSeasons([show(1)], map, [], now, '2026-10-01').map(x => x.n), [3])
+  assert.deepEqual(newSeasons([show(1)], map, ['1:3'], now, '2026-10-01').map(x => x.n), [4])
 })

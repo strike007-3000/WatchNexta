@@ -17,6 +17,7 @@ WatchCue is a static Vite + React 19 + TypeScript app with Tailwind v4 and `moti
 | `src/lib/csv.ts` | Parses IMDb CSV exports into `Show`s. |
 | `src/lib/filters.ts` | `Filters`, `NO_FILTERS`, `pass()` and `bucket()`: plain logic, so `npm test` can cover it. |
 | `src/lib/enrich.ts` | TMDB client, TVmaze fallback, `stripTags`, concurrency `pool`. |
+| `src/lib/library.ts` | `mergeLibrary()`: imports add to the library instead of replacing it. |
 | `src/lib/score.ts` | `recommend()` scores TMDB candidates by genre affinity and source-show weight; `reasonText()` explains a pick. |
 | `src/lib/seasons.ts` | New-season logic: `seasonInfo()` reads a TMDB `/tv/{id}` response, `due()` picks shows to re-check, `newSeasons()` applies the ±14-day window. |
 | `src/lib/store.ts` | `useLocal` IndexedDB hook (moves old localStorage values over once) and `KEYS`. |
@@ -31,11 +32,11 @@ WatchCue is a static Vite + React 19 + TypeScript app with Tailwind v4 and `moti
 
 ## Data flow
 
-1. **Library**: `App` loads `wc:library` from IndexedDB, else `/library.json`. Imports and edits are saved in the browser only.
+1. **Library**: `App` loads `wc:library` from IndexedDB (or the server store), else `/library.json` (local dev only; `npm run deploy` drops it). Imports merge into the library. Library edits go through `saveShows(cur => …)` so slow requests always edit the current library.
 2. **Filtering**: `pass(show, filters, skip?)` decides visibility. Each control calls it with its own key skipped, so its counts show what selecting that option would give.
 3. **Recommendations**: `recommend(shows, exclude)` returns `Rec[]` sorted by `score`, excluding dismissed and saved shows. An optional AI re-rank reorders them.
 4. **Deck**: `ForYouDeck` latches a batch of 10 ids. Saves and skips shrink the batch; "Deal 10 more" takes the next 10. Match % = `score / topScore * 98`, clamped to 55–98.
-5. **New seasons**: once a day per show, `App` calls TMDB `/tv/{id}` (4 at a time) for shows that are running or ended within the past year, and stores the nearest dated season 2+ in `wc:seasons`. Shows premiering within ±14 days appear in the New seasons tab, sorted by air date, with the first streaming service in your country. Marking it watched or skipped (button at the top of its detail sheet) stores `tmdbId:season`, so the next season shows again. If your previous visit (`wc:visits`) was more than 14 days ago, the past window stretches back to it (max 365 days) and those seasons are grouped under *While you were away* for the rest of that day. Settings → *Re-match shows missing TMDB data* looks up TMDB ids for shows imported via TVmaze.
+5. **New seasons**: once a day per show, `App` calls TMDB `/tv/{id}` (4 at a time) for shows that are running or ended within the past year, and stores every dated season 2+ in `wc:seasons`. A tab left open re-checks when it becomes visible again. For each show, the earliest season premiering within ±14 days that you haven't marked appears in the New seasons tab, sorted by air date, with the first streaming service in your country. Marking it watched or skipped (button at the top of its detail sheet) stores `tmdbId:season`, so the next season shows again. If your previous visit (`wc:visits`) was more than 14 days ago, the past window stretches back to it (max 365 days) and those seasons are grouped under *While you were away* for the rest of that day. Settings → *Re-match shows missing TMDB data* looks up TMDB ids for shows imported via TVmaze.
 6. **Ambient colour**: the focused show's image goes to `Ambient`, which samples its colour into `--amb`. Use it through the `amb-bg`, `amb-text` and `cue-glow` utilities in `src/index.css`.
 
 ## Production build
@@ -56,7 +57,7 @@ WatchCue is a static Vite + React 19 + TypeScript app with Tailwind v4 and `moti
 
 Values saved by older versions in localStorage are copied to IndexedDB on first load, then removed from localStorage.
 
-**Server sync (optional):** when the `STORE` KV namespace is bound, every key except `wc:settings` is also saved there (behind the passphrase gate) and read from there first, so all your devices share one library. The first load with an empty server uploads that browser's copy. Last write wins; there is no merge. Settings never leave the browser because they can hold API keys. KV rather than D1 because D1 caps a value at 2 MB and the library is one value.
+**Server sync (optional):** when the `STORE` KV namespace is bound, every key except `wc:settings` is also saved there (behind the passphrase gate) and read from there first, so all your devices share one library. Uploads are debounced (1.5 s, KV allows about one write per key per second) and retried every 10 s until accepted; a `pending:<key>` flag in IndexedDB marks unsynced changes, and while it's set the local copy wins over the server on load. The server answers `{}` for a key it never held (first run: that browser uploads its copy) and keeps a cleared library as `null`, so other devices see the clear instead of re-uploading. Otherwise last write wins; there is no merge. Settings never leave the browser because they can hold API keys. KV rather than D1 because D1 caps a value at 2 MB and the library is one value.
 
 ## Design rules
 

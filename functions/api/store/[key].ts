@@ -9,11 +9,14 @@ export const onRequest: PagesFunction<Env, 'key'> = async ({ request, env, param
   const key = String(params.key)
   if (!env.STORE) return Response.json({ error: 'STORE binding not set' }, { status: 503 })
   if (!SYNCED.has(key)) return Response.json({ error: 'Unknown key' }, { status: 404 })
-  if (request.method === 'GET') return new Response(`{"v":${(await env.STORE.get(key)) ?? 'null'}}`, { headers: { 'content-type': 'application/json', 'cache-control': 'no-store' } })
+  if (request.method === 'GET') {
+    const v = await env.STORE.get(key) // `{}` = never stored; `{"v":null}` = cleared on purpose
+    return new Response(v == null ? '{}' : `{"v":${v}}`, { headers: { 'content-type': 'application/json', 'cache-control': 'no-store' } })
+  }
   if (request.method !== 'PUT') return new Response(null, { status: 405 })
   const body = await request.text()
   if (body.length > MAX) return Response.json({ error: 'Too large' }, { status: 413 })
   try { JSON.parse(body) } catch { return Response.json({ error: 'Not JSON' }, { status: 400 }) }
-  await (body === 'null' ? env.STORE.delete(key) : env.STORE.put(key, body))
+  await env.STORE.put(key, body) // 'null' is kept, not deleted, so other devices see the clear instead of re-uploading
   return new Response(null, { status: 204 })
 }

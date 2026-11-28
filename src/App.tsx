@@ -9,6 +9,7 @@ import { Sheet } from './components/Sheet'
 import { NO_FILTERS, pass, TasteDNA, type Filters } from './components/TasteDNA'
 import { enrichShow, pool, probeTmdb, tmdbClient, tmdbDetails } from './lib/enrich'
 import { due, newSeasons, nextVisits, seasonInfo, seasonLabel, today, type SeasonMap, type Visits } from './lib/seasons'
+import { mergeLibrary } from './lib/library'
 import { recommend } from './lib/score'
 import { KEYS, useLocal } from './lib/store'
 import type { Library, Rec, Show } from './lib/types'
@@ -27,7 +28,10 @@ export default function App() {
   const [seasonMap, setSeasonMap, seasonsReady] = useLocal<SeasonMap>(KEYS.seasons, {})
   const [seasonHidden, setSeasonHidden] = useLocal<string[]>(KEYS.seasonDismissed, [])
   const [visits, setVisits, visitsReady] = useLocal<Visits>(KEYS.visits, {})
-  useEffect(() => { if (visitsReady) setVisits(v => nextVisits(v, today())) }, [visitsReady]) // eslint-disable-line react-hooks/exhaustive-deps
+  // Bumps when the tab comes back into view, so a tab left open for days re-checks seasons and the visit date.
+  const [wake, setWake] = useState(0)
+  useEffect(() => { const f = () => document.visibilityState === 'visible' && setWake(w => w + 1); document.addEventListener('visibilitychange', f); return () => document.removeEventListener('visibilitychange', f) }, [])
+  useEffect(() => { if (visitsReady) setVisits(v => nextVisits(v, today())) }, [visitsReady, wake]) // eslint-disable-line react-hooks/exhaustive-deps
   const [upNext, setUpNext] = useLocal<Rec[]>(KEYS.upNext, [])
   const [dismissed, setDismissed] = useLocal<number[]>(KEYS.dismissed, [])
   const [siteLib, setSiteLib] = useState<Library | null>(null)
@@ -56,10 +60,15 @@ export default function App() {
   const shows = lib?.shows ?? []
   const region = settings.region || lib?.region || 'US'
   const tmdb = useMemo(() => (!import.meta.env.PROD && settings.tmdbToken ? tmdbClient({ token: settings.tmdbToken }) : hasProxy ? tmdbClient() : null), [settings.tmdbToken, hasProxy])
-  const saveShows = (next: Show[]) => setLocalLib({ ...(lib ?? { generatedAt: new Date().toISOString(), region, source: tmdb ? 'tmdb' : 'tvmaze' }), shows: next })
+  // Always edits the library as it is now, so a slow request can't overwrite changes made while it ran.
+  const saveShows = (edit: (cur: Show[]) => Show[]) => setLocalLib(l => {
+    const base = l ?? siteLib ?? { generatedAt: new Date().toISOString(), region, source: tmdb ? 'tmdb' : 'tvmaze' as const, shows: [] }
+    return { ...base, shows: edit(base.shows) }
+  })
+  const importLib = (l: Library) => setLocalLib(cur => mergeLibrary(cur ?? siteLib, l))
   // Replaces any copy already in the library (same id or TMDB id) and clears it from Up next.
   const addShow = (s: Show) => {
-    saveShows([s, ...shows.filter(x => x.id !== s.id && (!s.tmdbId || x.tmdbId !== s.tmdbId))])
+    saveShows(cur => [s, ...cur.filter(x => x.id !== s.id && (!s.tmdbId || x.tmdbId !== s.tmdbId))])
     if (s.tmdbId) setUpNext(u => u.filter(x => x.tmdbId !== s.tmdbId))
   }
   // Looks up TMDB ids for shows imported without one (e.g. via TVmaze), so they get recommendations and season checks.
@@ -68,7 +77,7 @@ export default function App() {
     const genreMap = tmdb && await probeTmdb(tmdb)
     if (!tmdb || !genreMap || !missing.length) return { found: 0, of: missing.length }
     const got = new Map((await pool(missing, 4, s => enrichShow(s, { tmdb, genreMap, region }))).filter(s => s.tmdbId).map(s => [s.id, s]))
-    if (got.size) saveShows(shows.map(s => got.get(s.id) ?? s))
+    if (got.size) setLocalLib(l => { const base = l ?? siteLib; return base && { ...base, shows: base.shows.map(s => got.get(s.id) ?? s) } })
     return { found: got.size, of: missing.length }
   }
   const watched = async (r: Rec) => {
@@ -98,7 +107,7 @@ export default function App() {
     pool(ids, 4, id => tmdb(`/tv/${id}`).then(d => [id, seasonInfo(d)] as const, () => null))
       .then(rs => { if (live) setSeasonMap(m => ({ ...m, ...Object.fromEntries(rs.filter(r => r !== null)) })) })
     return () => { live = false }
-  }, [tmdb, shows, seasonsReady]) // eslint-disable-line react-hooks/exhaustive-deps -- seasonMap is written here; re-running on it would loop
+  }, [tmdb, shows, seasonsReady, wake]) // eslint-disable-line react-hooks/exhaustive-deps -- seasonMap is written here; re-running on it would loop
   const fresh = useMemo(() => newSeasons(shows, seasonMap, seasonHidden, new Date(), visits.prev), [shows, seasonMap, seasonHidden, visits.prev])
   // Aired since your last visit: the catch-up for days the app was closed.
   const away = visits.prev ? fresh.filter(x => x.days < 0 && x.air >= visits.prev!) : []
@@ -277,7 +286,7 @@ export default function App() {
             <span className="text-sm text-dim">Removes it from New seasons until S{openNew.n + 1}.</span>
           </div>
         )} footer={<div className="flex flex-wrap gap-6">
-          <button onClick={() => { setRemoved({ show: openShow!, at: shows.indexOf(openShow!) }); saveShows(shows.filter(s => s.id !== openShowHere.id)); close() }} className="text-sm text-dim underline-offset-4 hover:text-cut hover:underline">Remove from library</button>
+          <button onClick={() => { setRemoved({ show: openShow!, at: shows.indexOf(openShow!) }); saveShows(cur => cur.filter(s => s.id !== openShowHere.id)); close() }} className="text-sm text-dim underline-offset-4 hover:text-cut hover:underline">Remove from library</button>
         </div>} />}
       </Sheet>
 
@@ -300,13 +309,13 @@ export default function App() {
           <motion.div role="status" initial={{ opacity: 0, y: 16 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: 16 }}
             className="fixed inset-x-3 bottom-24 z-50 mx-auto flex max-w-sm items-center gap-4 rounded-full bg-ink-2/95 py-2 pl-5 pr-2 text-sm shadow-2xl ring-1 ring-line backdrop-blur-xl md:bottom-8">
             <span className="min-w-0 flex-1 truncate">Removed {removed.show.title}</span>
-            <button onClick={() => { saveShows(shows.toSpliced(removed.at, 0, removed.show)); setRemoved(null) }} className="min-h-10 rounded-full amb-bg px-4 font-medium text-ink">Undo</button>
+            <button onClick={() => { saveShows(cur => cur.toSpliced(removed.at, 0, removed.show)); setRemoved(null) }} className="min-h-10 rounded-full amb-bg px-4 font-medium text-ink">Undo</button>
           </motion.div>
         )}
       </AnimatePresence>
 
       <Sheet open={open?.kind === 'import'} onClose={close} label="Import">
-        <ImportPanel tmdb={tmdb} region={region} onDone={l => { setLocalLib(l); close(); setTab('library') }} />
+        <ImportPanel tmdb={tmdb} region={region} onDone={l => { importLib(l); close(); setTab('library') }} />
       </Sheet>
       <Sheet open={open?.kind === 'add'} onClose={close} label="Add a show">
         <AddShow tmdb={tmdb} region={region} owned={new Set(shows.flatMap(s => [s.id, `tmdb:${s.tmdbId}`]))} onAdd={s => { addShow(s); setFocus(s.id); close(); setTab('library') }} />

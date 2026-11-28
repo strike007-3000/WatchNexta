@@ -1,7 +1,8 @@
 import type { Show } from './types'
 
-/** What a daily TMDB check learned about one show. `n`/`air`: the nearest season 2+ with an air date. */
-export interface SeasonInfo { n?: number; air?: string; last?: string; at: number }
+/** What a daily TMDB check learned about one show. `s`: every dated season 2+ as [number, air date]. `n`/`air`: older single-season format, still read. */
+export interface SeasonInfo { s?: [number, string][]; n?: number; air?: string; last?: string; at: number }
+const seasonsOf = (m: SeasonInfo): [number, string][] => m.s ?? (m.n && m.air ? [[m.n, m.air]] : [])
 export type SeasonMap = Record<number, SeasonInfo>
 
 export const WINDOW_DAYS = 14
@@ -14,11 +15,8 @@ const daysBetween = (from: string, to: string) => Math.round((Date.parse(to) - D
 
 /** Turns a TMDB /tv/{id} response into SeasonInfo. Season 0 (specials), season 1 and undated seasons are ignored. */
 export function seasonInfo(d: any, now = Date.now()): SeasonInfo {
-  const t = today(new Date(now))
-  const best = (d.seasons ?? [])
-    .filter((s: any) => s.season_number >= 2 && s.air_date)
-    .sort((a: any, b: any) => Math.abs(daysBetween(t, a.air_date)) - Math.abs(daysBetween(t, b.air_date)))[0]
-  return { n: best?.season_number, air: best?.air_date, last: d.last_air_date || undefined, at: now }
+  const s = (d.seasons ?? []).filter((x: any) => x.season_number >= 2 && x.air_date).map((x: any) => [x.season_number, x.air_date] as [number, string])
+  return { s, last: d.last_air_date || undefined, at: now }
 }
 
 /** Shows worth checking: running, or ended within the past year, and not checked in the last 24 hours. */
@@ -46,9 +44,12 @@ export function newSeasons(shows: Show[], map: SeasonMap, dismissed: string[], n
   const back = Math.min(365, Math.max(WINDOW_DAYS, since ? daysBetween(since, t) : 0))
   return shows.flatMap(show => {
     const m = show.tmdbId ? map[show.tmdbId] : undefined
-    if (!m?.n || !m.air || hide.has(`${show.tmdbId}:${m.n}`)) return []
-    const days = daysBetween(t, m.air)
-    return days <= WINDOW_DAYS && -days <= back ? [{ show, n: m.n, air: m.air, days }] : []
+    // Earliest season in the window you haven't marked: watch S3 first, then S4 appears.
+    const hit = (m ? seasonsOf(m) : [])
+      .map(([n, air]) => ({ n, air, days: daysBetween(t, air) }))
+      .filter(x => x.days <= WINDOW_DAYS && -x.days <= back && !hide.has(`${show.tmdbId}:${x.n}`))
+      .sort((a, b) => a.n - b.n)[0]
+    return hit ? [{ show, ...hit }] : []
   }).sort((a, b) => a.air.localeCompare(b.air))
 }
 

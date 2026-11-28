@@ -7,7 +7,7 @@ Import your IMDb history, see your taste laid out, and swipe through series pick
 - **Tonight's 10**: a swipe deck of TMDB recommendations dealt ten at a time, each with a match percentage and the shows that led to it. Right saves to Up next, left skips.
 - **New seasons**: a tab of shows in your library with a new season airing in the past or next two weeks, with the air date and where it streams in your country. Seasons that aired since your last visit are grouped under *While you were away*, so nothing is missed while the app is closed. Refreshed from TMDB once a day. Mark a season watched (or skip an upcoming one) and it stays off the list until the next season.
 - **Undo**: removing a show from your library can be undone for a few seconds.
-- **Bring your own data**: drop any IMDb CSV export into the app. It's parsed in your browser and never uploaded.
+- **Bring your own data**: drop any IMDb CSV export into the app. It's parsed in your browser and added to your library, never replacing it. A WatchCue JSON export restores a library the same way.
 - **Optional AI**: re-rank picks with Gemini, Claude, OpenAI, OpenRouter, a local Ollama/LM Studio model, or Cloudflare Workers AI.
 
 No personal data lives in this repo. `data/`, `public/library.json`, `.env` and `.cache/` are gitignored.
@@ -46,15 +46,16 @@ Put your IMDb exports in `./data/*.csv`, then:
 TMDB_READ_TOKEN=... WATCH_REGION=GB npm run ingest   # or: npm run ingest:secrets
 ```
 
-This writes `public/library.json`, which the app loads on start. Responses are cached in `.cache/`, so re-runs are instant.
+This writes `public/library.json`, which the app loads on start in local dev. `npm run deploy` leaves it out of the deployed site so your history is never a public file; import it there instead (the Import panel takes WatchCue JSON as well as IMDb CSV). Responses are cached in `.cache/`, so re-runs are instant.
 
 ## Deploy to Cloudflare Pages (free tier)
 
 1. **Create the project** (once): `cp wrangler.example.toml wrangler.toml` (gitignored, so your ids stay out of git), `npx wrangler login`, then `npx wrangler pages project create watchcue --production-branch main`.
 2. **Secrets in Infisical** (`prod` env): `TMDB_READ_TOKEN` and `SITE_PASSPHRASE`.
 3. **Sync to Cloudflare**: in Infisical, *Integrations → Secret Syncs → Add → Cloudflare Pages*. Create a Cloudflare app connection with an API token that has **Account → Cloudflare Pages → Edit**, pick project `watchcue`, environment `production`, source env `prod`, path `/`. Enable auto-sync.
-4. **Create the database** (needed to keep one library across devices): run `npx wrangler kv namespace create watchcue-store`, paste the printed id into the `[[kv_namespaces]]` block in `wrangler.toml` and uncomment it. Then open the deployed site and import your shows; they're saved there. (If you bundled a `library.json`, it's uploaded the first time you edit, import or re-match.) Without this step the app still works, but your library lives only in that browser.
-5. **Deploy**: `npm run deploy`.
+4. **Create the database** (needed to keep one library across devices): run `npx wrangler kv namespace create watchcue-store`, paste the printed id into the `[[kv_namespaces]]` block in `wrangler.toml` and uncomment it. Then open the deployed site and import your shows; they're saved there. (Drop `public/library.json` or a Settings → Export file on the Import panel to restore a library.) Without this step the app still works, but your library lives only in that browser.
+5. **Fail closed**: in the Cloudflare dashboard, *Workers & Pages → watchcue → Settings → Functions*, set the request limit behaviour to **Fail closed**, so the site stops instead of serving files without the passphrase when the free Functions quota runs out.
+6. **Deploy**: `npm run deploy` (uses the wrangler version pinned in `package.json`).
 
 Everything is gated by `functions/_middleware.ts`: visitors must enter `SITE_PASSPHRASE` once (30-day cookie). If the secret isn't set the site returns 503, so it never opens by accident. `functions/api/tmdb` proxies TMDB with your token `functions/api/ai.ts` serves Workers AI, and `functions/api/gemini.ts` proxies Gemini with the optional `GEMINI_API_KEY` secret (set it like the others, then pick "Google Gemini (hosted key)" in Settings).
 

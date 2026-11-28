@@ -21,9 +21,10 @@ Include what's affected, steps to reproduce, and the impact you expect. You shou
 
 ## Deployment
 
-The deployed site is gated by `functions/_middleware.ts`: every page, asset (including `library.json`) and API route needs the `SITE_PASSPHRASE` secret, remembered in an `HttpOnly`, `Secure`, `SameSite=Strict` cookie for 30 days. Without the secret the site returns 503. Secrets live in Infisical and sync to Cloudflare Pages; the production build has no key fields. Rotate the passphrase to sign everyone out. For stronger protection use [Cloudflare Access](https://developers.cloudflare.com/cloudflare-one/policies/access/).
+The deployed site is gated by `functions/_middleware.ts`: every page, asset (including `library.json`) and API route needs the `SITE_PASSPHRASE` secret, remembered in an `HttpOnly`, `Secure`, `SameSite=Strict` cookie for 30 days. Without the secret the site returns 503. Secrets live in Infisical and sync to Cloudflare Pages; the production build has no key fields. Rotate the passphrase to sign everyone out. Set the Pages project's Functions request limit to **fail closed**: if it fails open, static files are served without the passphrase once the free quota runs out. `npm run deploy` also leaves `library.json` out of the upload. For stronger protection use [Cloudflare Access](https://developers.cloudflare.com/cloudflare-one/policies/access/).
 
 ## Known limits
 
+- Switching AI provider clears the saved API key, so one provider's key is never sent to another.
 - IndexedDB can be read by any script running on the same origin, so keys entered in Settings are only as safe as the device and browser.
 - The AI re-rank sends your show titles and ratings to whichever provider you choose (see [PRIVACY.md](PRIVACY.md)).

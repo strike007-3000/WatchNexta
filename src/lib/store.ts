@@ -18,8 +18,8 @@ const idbSet = (k: string, v: unknown) => tx('readwrite', s => (v === null ? s.d
 
 // Keys mirrored to the server (functions/api/store) when it exists. Settings stay per-browser.
 const SYNCED = new Set(['wc:library', 'wc:upNext', 'wc:dismissed', 'wc:seasons', 'wc:seasonDismissed', 'wc:visits'])
-/** Server copy as { v }, or undefined when there is no server store (local dev, or STORE not bound). */
-async function remoteGet(key: string): Promise<{ v: unknown } | undefined> {
+/** Server copy: { v } when the server holds the key (v may be null = cleared), {} when it never did, undefined when there is no server store (local dev, or STORE not bound). */
+async function remoteGet(key: string): Promise<{ v?: unknown } | undefined> {
   try {
     const r = await fetch(`/api/store/${key}`)
     return r.ok && r.headers.get('content-type')?.includes('json') ? await r.json() : undefined
@@ -28,13 +28,29 @@ async function remoteGet(key: string): Promise<{ v: unknown } | undefined> {
 const remotePut = (key: string, v: unknown) => fetch(`/api/store/${key}`, { method: 'PUT', body: JSON.stringify(v) }).then(r => { if (!r.ok) throw new Error(`HTTP ${r.status}`) })
 const hasServer: Record<string, boolean> = {}
 
-/** Server copy first (if there is a server), else IndexedDB, else a pre-IndexedDB localStorage copy, which is moved over and then removed. */
+// A local change the server hasn't confirmed yet. While set, the local copy wins over the server on load.
+const PENDING = (key: string) => `pending:${key}`
+const timers: Record<string, ReturnType<typeof setTimeout>> = {}
+const version: Record<string, number> = {}
+/** Debounced upload (KV allows ~1 write per key per second). Retries every 10 s until the server accepts it. */
+function scheduleSync(key: string, v: unknown, delay = 1500) {
+  clearTimeout(timers[key])
+  const mine = version[key] = (version[key] ?? 0) + 1
+  timers[key] = setTimeout(() => remotePut(key, v).then(
+    () => { if (version[key] === mine) idbSet(PENDING(key), null) }, // a newer change is still queued otherwise
+    e => { console.warn(`Could not sync ${key}, retrying:`, e); scheduleSync(key, v, 10_000) },
+  ), delay)
+}
+
+/** Local copy (IndexedDB, or a pre-IndexedDB localStorage copy moved over once) unless the server holds a newer one. Unsynced local changes always win. */
 async function load<T>(key: string): Promise<T | undefined> {
   const rem = SYNCED.has(key) ? await remoteGet(key) : undefined
   hasServer[key] = !!rem
-  if (rem && rem.v != null) return rem.v as T
   const local = await loadLocal<T>(key)
-  if (rem && local !== undefined) await remotePut(key, local) // first run with a server: upload this browser's copy
+  if (!rem) return local
+  // Upload this browser's copy if it has unsynced changes, or if the server has never held this key (first run).
+  if (await idbGet(PENDING(key)) || (local !== undefined && !('v' in rem))) { scheduleSync(key, local ?? null, 0); return local }
+  if ('v' in rem) return (rem.v ?? null) as T // null = cleared on another device; don't resurrect a local copy
   return local
 }
 
@@ -63,7 +79,7 @@ export function useLocal<T>(key: string, initial: T) {
     if (!ready) return
     idbSet(key, v).catch(e => { console.warn(`Could not save ${key}:`, e); alert('WatchCue could not save your changes. Export your library from Settings to keep a copy.') })
     // Skip echoing the value we just loaded back to the server; send only real changes.
-    if (hasServer[key] && v !== loaded.current) remotePut(key, v).catch(e => console.warn(`Could not sync ${key}:`, e))
+    if (hasServer[key] && v !== loaded.current) { idbSet(PENDING(key), true); scheduleSync(key, v) }
     loaded.current = undefined
   }, [key, v, ready])
   return [v, setV, ready] as const

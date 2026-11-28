@@ -29,7 +29,7 @@ Each service handles that data under its own privacy policy. Your IP address and
 
 If WatchCue is deployed to Cloudflare Pages, TMDB and Workers AI requests pass through Cloudflare Pages Functions. Cloudflare may log requests under [its privacy policy](https://www.cloudflare.com/privacypolicy/). The functions store nothing, except `/api/store` when the optional `STORE` KV namespace is bound: it keeps your library, Up next, dismissed picks, season data and last-visit date in that site owner's Cloudflare account. A passphrase cookie (`wc_pass`) is set after you enter the site passphrase; it holds only a hash and is used for nothing else.
 
-A deployment that bundles a personal `library.json` makes that library visible to anyone who can reach the site.
+`npm run deploy` leaves `library.json` out of the deployed site. A deployment that bundles one anyway makes that library visible to anyone who can pass the passphrase, or to everyone if the project fails open.
 
 ## Children
 

@@ -5,6 +5,13 @@ All notable changes to WatchCue. Newest first.
 ## 2026-11-28
 
 ### Fixed
+- Sync no longer drops edits: server writes are debounced and retried, and unsynced local changes win on reload.
+- Clearing the library on one device no longer gets undone by another device re-uploading its copy.
+- Re-match, Add show, Watched it and Undo edit the current library, so a slow request can't overwrite newer changes or restore a cleared library.
+- Importing a CSV adds to your library instead of replacing it; the Import panel also restores a WatchCue JSON export.
+- New seasons tracks every dated season, so an upcoming season no longer hides an earlier one from *While you were away*, and a tab left open re-checks when you return.
+- The For you card keeps a 22rem minimum height on short phone screens.
+- AI settings now say that your ratings and typed request are sent too.
 - Changing Streaming country now shows that country's services for library shows, not the ones saved at import.
 - An AI re-rank now deals a fresh For you batch, so picks ranked outside the first 10 cards actually appear.
 - "Watched it: add to library" saves the full TMDB details (IMDb link, trailer, recommendations), and adding a show you already own replaces it instead of duplicating it and clears it from Up next.
@@ -21,6 +28,9 @@ All notable changes to WatchCue. Newest first.
 - AI replies no longer include `<thought>`/`<think>` reasoning blocks (seen with Gemma 4), which broke the connection test text and could break re-ranking.
 
 ### Security
+- Switching AI provider clears the saved API key, so it can't be sent to a different provider.
+- `npm run deploy` drops `library.json` from the upload; README and SECURITY.md cover setting Pages Functions to fail closed.
+- Wrangler is pinned as a dev dependency, and `npm run build` type-checks `functions/`.
 - `/api/ai` only accepts Workers AI text model ids (`@cf/...`, `@hf/...`); `/api/ai` and `/api/gemini` return 400 instead of 500 on malformed JSON.
 
 ### Added

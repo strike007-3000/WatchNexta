@@ -78,7 +78,7 @@ export function ForYouDeck({ recs, why, onSave, onDismiss, onOpen }: { recs: Rec
   })
 
   if (!stack.length && recs.length) return (
-    <div className="grid h-[calc(100dvh-26rem)] md:h-[min(560px,64dvh)] place-items-center rounded-[28px] border border-dashed border-line p-8 text-center">
+    <div className="grid h-[max(22rem,calc(100dvh-26rem))] md:h-[min(560px,64dvh)] place-items-center rounded-[28px] border border-dashed border-line p-8 text-center">
       <div>
         <p className="display text-3xl">That's tonight's {batch.length}</p>
         <p className="mt-2 text-sm text-dim">{saved ? `You saved ${saved} to Up next.` : 'Nothing saved this round.'}</p>
@@ -88,14 +88,14 @@ export function ForYouDeck({ recs, why, onSave, onDismiss, onOpen }: { recs: Rec
   )
 
   if (!stack.length) return (
-    <div className="grid h-[calc(100dvh-26rem)] md:h-[min(560px,64dvh)] place-items-center rounded-[28px] border border-dashed border-line p-8 text-center">
+    <div className="grid h-[max(22rem,calc(100dvh-26rem))] md:h-[min(560px,64dvh)] place-items-center rounded-[28px] border border-dashed border-line p-8 text-center">
       <div><p className="display text-3xl">That's the whole deck</p><p className="mt-2 text-sm text-dim">Add more shows to your library, or reset dismissed picks in Settings.</p></div>
     </div>
   )
 
   return (
     <div className="mx-auto w-full max-w-md">
-      <div className="relative h-[calc(100dvh-26rem)] md:h-[min(560px,64dvh)]">
+      <div className="relative h-[max(22rem,calc(100dvh-26rem))] md:h-[min(560px,64dvh)]">
         <AnimatePresence>
           {stack.map((r, i) => <Card key={r.tmdbId} r={r} depth={i} top={i === 0} why={why[r.tmdbId] ?? reasonText(r)} match={match(r)} onSave={keep} onDismiss={onDismiss} onOpen={onOpen} />).reverse()}
         </AnimatePresence>
