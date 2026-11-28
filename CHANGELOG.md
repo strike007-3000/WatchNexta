@@ -12,6 +12,7 @@ All notable changes to WatchNexta. Newest first.
 
 ### Removed
 - Unused exports on `useDesktop` and `toCandidate`; the UI now reuses the server's `PublicProfile` type.
+- `CLAUDE.md` is no longer tracked (now in `.gitignore`); it stays as a local file.
 
 ### Security
 - Profile cookies are signed with a new `PROFILE_SECRET` instead of the site passphrase, so knowing the passphrase no longer lets someone open another profile without its PIN. Set `PROFILE_SECRET` in Infisical; everyone re-enters their PIN once.
