@@ -2,6 +2,10 @@ import { AnimatePresence, motion, useDragControls } from 'motion/react'
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 
+// The last opener outside any sheet: a sheet opened from inside another (More like this) returns focus here,
+// because the element it was opened from leaves with the old sheet.
+let lastOpener: Element | null = null
+
 const useDesktop = () => {
   const q = '(min-width: 768px)'
   const [m, setM] = useState(() => matchMedia(q).matches)
@@ -26,7 +30,12 @@ export function Sheet({ open, onClose, label, children, wide }: { open: boolean;
     <AnimatePresence onExitComplete={restore}>
       {open && (
         <dialog
-          ref={d => { if (d && !d.open) { back.current = document.activeElement; d.showModal() } }}
+          ref={d => {
+            if (!d || d.open) return
+            const a = document.activeElement
+            back.current = lastOpener = a?.closest('dialog') ? lastOpener : a
+            d.showModal()
+          }}
           aria-label={label}
           // Esc and the back gesture ask to close; the app closes it so the exit animation plays.
           onCancel={e => { e.preventDefault(); onClose() }}

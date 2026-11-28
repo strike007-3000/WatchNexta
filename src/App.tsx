@@ -60,7 +60,7 @@ export default function App({ me }: { me: PublicProfile | null }) {
       m.style.top = `${r.bottom + 8}px`; m.style.right = `${document.documentElement.clientWidth - r.right}px`
     }
     const f = (e: Event) => {
-      if ((e as ToggleEvent).newState !== 'open') { removeEventListener('resize', place); return }
+      if ((e as ToggleEvent).newState !== 'open') { byPointer.current = false; removeEventListener('resize', place); return }
       place(); addEventListener('resize', place)
       if (!byPointer.current) m.querySelector<HTMLElement>('[role=menuitem]')?.focus()
       byPointer.current = false
