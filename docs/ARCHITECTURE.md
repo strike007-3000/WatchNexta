@@ -22,15 +22,15 @@ WatchNexta is a static Vite + React 19 + TypeScript app with Tailwind v4 and `mo
 | `src/lib/shape.ts` | `validShape(key, value)`: top-level shape of each saved key, checked by the server before storing and by the browser before using. |
 | `src/lib/score.ts` | `recommend()` scores TMDB candidates by genre affinity and source-show weight (`showWeight`: rating-based, ×2 for 👍, −0.5 for 👎; picks only 👎 shows point to are dropped); `reasonText()` explains a pick. |
 | `src/lib/seasons.ts` | New-season logic: `seasonInfo()` reads a TMDB `/tv/{id}` response, `due()` picks shows to re-check, `newSeasons()` applies the ±14-day window. |
-| `src/lib/store.ts` | `useLocal` IndexedDB hook (moves old localStorage values over once) and `KEYS`. `setProfilePrefix` scopes local keys per profile. |
+| `src/lib/store.ts` | `useLocal` IndexedDB hook (moves old localStorage values over once) and `KEYS`. `setProfilePrefix(prefix, id)` scopes local keys per profile and tags sync writes with the profile id. A value that never loaded is never uploaded, so defaults can't overwrite the server copy. |
 | `src/server/profiles.ts` | Profile logic shared by Functions and tests: PIN hashing, signed `wc_prof` cookie, `storeKey` (owner keeps original keys, others `p:<id>:<key>`), `isOwner`, `handleProfiles` (list, create, unlock, owner PIN reset, logout). Cookies are signed with `PROFILE_SECRET`, never the site passphrase. `readProfiles` throws on KV errors so they never read as single-user. |
 | `src/services/aiRecommender.ts` | AI provider presets and `rerank()`. Add a provider by adding a preset. |
 | `functions/_middleware.ts` | Passphrase gate (`SITE_PASSPHRASE`) for every route: signed cookie that expires server-side after 30 days, 10 wrong tries per IP per 15 min (counted in `STORE` as `fail:<ip>`), anti-framing headers on Function responses. |
 | `functions/api/tmdb/[[path]].ts` | Pages Function proxying TMDB with `TMDB_READ_TOKEN`. |
-| `functions/api/store/[key].ts` | GET/PUT for the synced keys in the `STORE` KV namespace, under the signed-in profile's key (401 without one once profiles exist). Returns 503 when `STORE` isn't bound. |
-| `functions/api/profiles/[[path]].ts` | Profiles: `GET` list + who's signed in, `POST` create (first = owner, then owner-only, max 8), `POST /unlock` (PIN, 5 tries per profile per 15 min, counted as `pinfail:<id>`), `POST /logout`. |
+| `functions/api/store/[key].ts` | GET/PUT for the synced keys in the `STORE` KV namespace, under the signed-in profile's key (401 without one once profiles exist). PUTs must send `x-profile` matching the cookie's profile, else 409. Returns 503 when `STORE` isn't bound. |
+| `functions/api/profiles/[[path]].ts` | Profiles: `GET` list + who's signed in, `POST` create (first = owner, then owner-only, max 8), `POST /unlock` (PIN, 5 tries per profile per 15 min, counted as `pinfail:<id>`), `POST /pin` (owner resets any profile's PIN, keeping its id), `POST /logout`. Needs `PROFILE_SECRET`: 500 without it (app stays locked), 503 without `STORE` (app runs single-user). |
 | `functions/api/ai.ts` | Pages Function for Workers AI. |
-| `functions/api/gemini.ts` | Pages Function proxying Gemini with `GEMINI_API_KEY`; owner profile only. |
+| `functions/api/gemini.ts` | Pages Function proxying Gemini with `GEMINI_API_KEY`; owner profile only (checked via the `PROFILE_SECRET`-signed cookie). |
 | `wrangler.example.toml` | Cloudflare config template. Copy to `wrangler.toml` (gitignored) with your own KV id. |
 | `test/server.test.ts` | Tests for the session cookie and `validShape`. |
 | `scripts/ingest.ts` | Builds `public/library.json` from `data/*.csv`. |
