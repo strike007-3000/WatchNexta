@@ -19,6 +19,7 @@ Include what's affected, steps to reproduce, and the impact you expect. You shou
 - **Family profiles.** With `STORE` bound, each profile has a 4–6 digit PIN, stored as a salted PBKDF2 hash. Five wrong PINs lock that profile for 15 minutes. A signed `HttpOnly`, `Secure`, `SameSite=Strict` cookie (`wc_prof`, 30 days, signed separately from the passphrase cookie) tells `/api/store` which profile's keys to use; the profile is never taken from the URL. `/api/gemini` answers only the owner profile. A PIN keeps family members out of each other's lists; it is not strong authentication, and the site passphrase remains the real gate.
 - **No HTML injection.** Third-party text (TMDB, TVmaze, AI replies) is rendered as React text, never as raw HTML. TVmaze summaries go through `stripTags`.
 - **Code scanning.** GitHub CodeQL runs on `main`.
+- **Repository protection.** `main` accepts changes only through pull requests that pass CI (`.github/workflows/ci.yml`); force pushes and deletion are blocked. Secret scanning push protection and Dependabot security updates are on, and the Actions token is read-only by default.
 
 ## Deployment
 

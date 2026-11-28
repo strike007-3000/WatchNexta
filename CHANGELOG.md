@@ -8,6 +8,7 @@ All notable changes to WatchNexta. Newest first.
 - Renamed the app from WatchCue to WatchNexta (title, header, docs, export file name `watchnexta-library.json`). Storage names, cookies and the Cloudflare project keep `watchcue`, so no data is lost and nobody is signed out.
 
 ### Added
+- GitHub Actions CI (`.github/workflows/ci.yml`) runs `npm run build` and `npm test` on every PR and push to `main`.
 - TMDB logo (official, `public/tmdb-logo.svg`) in the Settings credits, linking to themoviedb.org.
 - JustWatch credit in the README (streaming availability comes from JustWatch via TMDB).
 - Privacy policy now covers the profile cookie (`wc_prof`) and per-profile wrong-PIN counting.
@@ -97,6 +98,9 @@ All notable changes to WatchNexta. Newest first.
 ### Docs
 - Added `docs/ARCHITECTURE.md`, this changelog, and a docs section in the README.
 - Added `SECURITY.md` (private vulnerability reporting) and `PRIVACY.md` (what stays local and what goes to which service).
+
+### Security
+- `main` is protected by a ruleset: PRs required, CI must pass, no force pushes or deletion. Secret scanning with push protection, Dependabot and private vulnerability reporting are on; the Actions token is read-only by default.
 
 ## 2026-11-27
 
