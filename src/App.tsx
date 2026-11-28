@@ -37,7 +37,14 @@ export default function App({ me }: { me: PublicProfile | null }) {
   // Bumps when the tab comes back into view, so a tab left open for days re-checks seasons and the visit date.
   const [wake, setWake] = useState(0)
   useEffect(() => { const f = () => document.visibilityState === 'visible' && setWake(w => w + 1); document.addEventListener('visibilitychange', f); return () => document.removeEventListener('visibilitychange', f) }, [])
-  useEffect(() => { if (visitsReady) setVisits(v => nextVisits(v, today())) }, [visitsReady, wake]) // eslint-disable-line react-hooks/exhaustive-deps
+  // Today's date, re-read every minute and when the tab comes back, so a tab left open rolls over at midnight.
+  const [day, setDay] = useState(today)
+  useEffect(() => {
+    const tick = () => setDay(today())
+    const t = setInterval(tick, 60_000); document.addEventListener('visibilitychange', tick)
+    return () => { clearInterval(t); document.removeEventListener('visibilitychange', tick) }
+  }, [])
+  useEffect(() => { if (visitsReady) setVisits(v => nextVisits(v, today())) }, [visitsReady, wake, day]) // day: a tab open past midnight starts a new visit // eslint-disable-line react-hooks/exhaustive-deps
   const [upNext, setUpNext] = useLocal<Rec[]>(KEYS.upNext, [])
   const [dismissed, setDismissed] = useLocal<number[]>(KEYS.dismissed, [])
   const [recInfo, setRecInfo, infoReady] = useLocal<Record<number, RecInfo>>(KEYS.recInfo, {})
@@ -137,14 +144,7 @@ export default function App({ me }: { me: PublicProfile | null }) {
     pool(ids, 4, id => tmdb(`/tv/${id}`).then(d => [id, seasonInfo(d)] as const, () => null))
       .then(rs => { if (live) setSeasonMap(m => ({ ...m, ...Object.fromEntries(rs.filter(r => r !== null)) })) })
     return () => { live = false }
-  }, [tmdb, shows, seasonsReady, wake]) // eslint-disable-line react-hooks/exhaustive-deps -- seasonMap is written here; re-running on it would loop
-  // Today's date, re-read every minute and when the tab comes back, so a tab left open rolls over at midnight.
-  const [day, setDay] = useState(today)
-  useEffect(() => {
-    const tick = () => setDay(today())
-    const t = setInterval(tick, 60_000); document.addEventListener('visibilitychange', tick)
-    return () => { clearInterval(t); document.removeEventListener('visibilitychange', tick) }
-  }, [])
+  }, [tmdb, shows, seasonsReady, wake, day]) // eslint-disable-line react-hooks/exhaustive-deps -- seasonMap is written here; re-running on it would loop
   const fresh = useMemo(() => newSeasons(shows, seasonMap, seasonHidden, new Date(), visits.prev), [shows, seasonMap, seasonHidden, visits.prev, day]) // eslint-disable-line react-hooks/exhaustive-deps -- day re-runs it at midnight
   // Aired since your last visit: the catch-up for days the app was closed.
   const away = visits.prev ? fresh.filter(x => x.days < 0 && x.air >= visits.prev!) : []
