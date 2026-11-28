@@ -15,21 +15,25 @@ const tx = <T,>(mode: IDBTransactionMode, fn: (s: IDBObjectStore) => IDBRequest)
   t.onerror = t.onabort = () => rej(t.error)
 }))
 // Per-profile local keys, set once before the app mounts (a profile switch reloads the page). The owner keeps the original keys.
-let prefix = ''
-export const setProfilePrefix = (p: string) => { prefix = p }
+let prefix = '', profileId = ''
+export const setProfilePrefix = (p: string, id = '') => { prefix = p; profileId = id }
 const idbGet = (k: string) => tx<unknown>('readonly', s => s.get(prefix + k))
 const idbSet = (k: string, v: unknown) => tx('readwrite', s => (v === null ? s.delete(prefix + k) : s.put(v, prefix + k)))
 
 // Keys mirrored to the server (functions/api/store) when it exists. Settings stay per-browser.
 const SYNCED = new Set(['wc:library', 'wc:upNext', 'wc:dismissed', 'wc:seasons', 'wc:seasonDismissed', 'wc:visits'])
-/** Server copy: { v } when the server holds the key (v may be null = cleared), {} when it never did, undefined when there is no server store (local dev, or STORE not bound). */
-async function remoteGet(key: string): Promise<{ v?: unknown } | undefined> {
+/** Server copy: { v } when the server holds the key (v may be null = cleared), {} when it never did, undefined when there is no server store (local dev, or STORE not bound), 'error' when the server exists but couldn't answer. */
+async function remoteGet(key: string): Promise<{ v?: unknown } | undefined | 'error'> {
   try {
     const r = await fetch(`/api/store/${key}`, { signal: AbortSignal.timeout(8000) }) // a hung server must not block startup
-    return r.ok && r.headers.get('content-type')?.includes('json') ? await r.json() : undefined
-  } catch { return undefined }
+    if (r.status === 503 || (r.ok && !r.headers.get('content-type')?.includes('json'))) return undefined
+    return r.ok ? await r.json() : 'error'
+  } catch { return 'error' }
 }
-const remotePut = (key: string, v: unknown) => fetch(`/api/store/${key}`, { method: 'PUT', body: JSON.stringify(v) }).then(r => { if (!r.ok) throw new Error(`HTTP ${r.status}`) })
+class ProfileChanged extends Error {}
+// x-profile binds the write to this tab's profile; the server refuses it (409) if the cookie now names another one.
+const remotePut = (key: string, v: unknown) => fetch(`/api/store/${key}`, { method: 'PUT', headers: { 'x-profile': profileId }, body: JSON.stringify(v) })
+  .then(r => { if (r.status === 409) throw new ProfileChanged(); if (!r.ok) throw new Error(`HTTP ${r.status}`) })
 const hasServer: Record<string, boolean> = {}
 
 // A local change the server hasn't confirmed yet. While set, the local copy wins over the server on load.
@@ -43,7 +47,12 @@ function scheduleSync(key: string, v: unknown, delay = 10_000) {
   const mine = version[key] = (version[key] ?? 0) + 1
   const run = () => { delete queued[key]; remotePut(key, v).then(
     () => { if (version[key] === mine) idbSet(PENDING(key), null) }, // a newer change is still queued otherwise
-    e => { console.warn(`Could not sync ${key}, retrying:`, e); scheduleSync(key, v, 10_000) },
+    e => {
+      // The pending flag stays, so this profile re-uploads its local copy next time it opens.
+      if (e instanceof ProfileChanged) return console.warn(`Not syncing ${key}: another tab switched profile`)
+      if (version[key] !== mine) return // a newer value is queued and will carry this change; retrying would overwrite it
+      console.warn(`Could not sync ${key}, retrying:`, e); scheduleSync(key, v, 10_000)
+    },
   ) }
   queued[key] = run
   timers[key] = setTimeout(run, delay)
@@ -55,8 +64,9 @@ if (typeof document !== 'undefined') document.addEventListener('visibilitychange
 
 /** Local copy (IndexedDB, or a pre-IndexedDB localStorage copy moved over once) unless the server holds a newer one. Unsynced local changes always win. */
 async function load<T>(key: string): Promise<T | undefined> {
-  const rem = SYNCED.has(key) ? await remoteGet(key) : undefined
-  hasServer[key] = !!rem
+  const got = SYNCED.has(key) ? await remoteGet(key) : undefined
+  hasServer[key] = !!got // on 'error' too, so edits made now are marked pending and uploaded later instead of lost
+  const rem = got === 'error' ? undefined : got
   const local = await loadLocal<T>(key).then(x => (x === undefined || validShape(key, x) ? x : (console.warn(`Ignoring malformed local ${key}`), undefined)))
   if (rem && 'v' in rem && !validShape(key, rem.v)) { console.warn(`Ignoring malformed server ${key}`); delete rem.v }
   if (!rem) return local
@@ -82,7 +92,7 @@ async function loadLocal<T>(key: string): Promise<T | undefined> {
 export function useLocal<T>(key: string, initial: T) {
   const [v, setV] = useState<T>(initial)
   const [ready, setReady] = useState(false)
-  const loaded = useRef<unknown>(undefined)
+  const loaded = useRef<unknown>(initial) // nothing loaded = v is still `initial`; never upload that default over real server data
   useEffect(() => {
     let live = true // a stale load finishing late must not overwrite newer state
     load<T>(key).then(x => { if (live && x !== undefined) { loaded.current = x; setV(x) } }, e => console.warn(`Could not load ${key}:`, e)).finally(() => { if (live) setReady(true) })

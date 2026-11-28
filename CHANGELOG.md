@@ -4,6 +4,19 @@ All notable changes to WatchNexta. Newest first.
 
 ## 2026-11-28
 
+### Security
+- Profile cookies are signed with a new `PROFILE_SECRET` instead of the site passphrase, so knowing the passphrase no longer lets someone open another profile without its PIN. Set `PROFILE_SECRET` in Infisical; everyone re-enters their PIN once.
+- The app stays locked behind a retry screen when the profile service times out or KV fails, instead of opening single-user with the owner's cached library. Corrupt or unreadable `profiles` data now fails closed.
+
+### Fixed
+- Sync writes are bound to the profile that made them: after switching profile in another tab, a queued write no longer lands in the wrong profile.
+- A failed sync no longer overwrites a newer queued edit, and edits made after a failed startup sync are kept and uploaded instead of being replaced on reload.
+- A browser whose first sync read fails no longer uploads empty defaults over the server copy.
+- `Ctrl`/`Cmd+Z` keeps its normal behaviour in For you; only plain `Z` undoes a swipe.
+
+### Added
+- Owner can reset any profile's forgotten PIN (avatar menu → Manage profiles → Reset a PIN). The profile keeps its id and library.
+
 ### Changed
 - Renamed the app from WatchCue to WatchNexta (title, header, docs, export file name `watchnexta-library.json`). Storage names, cookies and the Cloudflare project keep `watchcue`, so no data is lost and nobody is signed out.
 

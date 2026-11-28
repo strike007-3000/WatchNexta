@@ -71,6 +71,35 @@ export function ProfileForm({ first, onDone }: { first?: boolean; onDone: (p: Pu
   )
 }
 
+/** Owner only: set a new PIN for any profile (theirs included). The profile keeps its id, so its data stays. */
+export function ResetPin() {
+  const [profiles, setProfiles] = useState<PublicProfile[]>([])
+  const [id, setId] = useState('')
+  const [pin, setPin] = useState('')
+  const [msg, setMsg] = useState('')
+  const [busy, setBusy] = useState(false)
+  useEffect(() => { fetch('/api/profiles').then(r => r.json()).then(j => { setProfiles(j.profiles); setId(j.profiles[0]?.id ?? '') }, () => setMsg('Could not load profiles')) }, [])
+  const submit = async (e: React.FormEvent) => {
+    e.preventDefault(); setBusy(true); setMsg('')
+    try { const { profile } = await post('/pin', { id, pin }); setMsg(`New PIN set for ${profile.name}.`); setPin('') } catch (x) { setMsg((x as Error).message) } finally { setBusy(false) }
+  }
+  return (
+    <form onSubmit={submit} className="w-full space-y-4">
+      <div><h2 className="display text-3xl">Reset a PIN</h2><p className="mt-2 text-sm text-dim">For a forgotten PIN. Their library stays as it is.</p></div>
+      <label className="block space-y-2"><span className="text-sm font-medium">Profile</span>
+        <select value={id} onChange={e => setId(e.target.value)} className="min-h-11 w-full rounded-xl bg-ink-2/70 px-4 ring-1 ring-line focus:outline-none focus:ring-2 focus:ring-cue">
+          {profiles.map(p => <option key={p.id} value={p.id}>{p.name}</option>)}
+        </select>
+      </label>
+      <label className="block space-y-2"><span className="text-sm font-medium">New PIN <span className="text-dim">(4–6 digits)</span></span>
+        <input value={pin} onChange={e => setPin(e.target.value.replace(/\D/g, '').slice(0, 6))} inputMode="numeric" autoComplete="new-password" type="password" required minLength={4} className={pinInput} />
+      </label>
+      {msg && <p role="status" className="text-sm text-dim">{msg}</p>}
+      <button disabled={busy || !id || pin.length < 4} className="min-h-12 w-full rounded-full ring-1 ring-line font-medium disabled:opacity-50">{busy ? 'Saving…' : 'Set new PIN'}</button>
+    </form>
+  )
+}
+
 function Unlock({ p, onBack }: { p: PublicProfile; onBack: () => void }) {
   const [pin, setPin] = useState('')
   const [err, setErr] = useState('')
@@ -94,20 +123,28 @@ function Unlock({ p, onBack }: { p: PublicProfile; onBack: () => void }) {
 
 /**
  * Runs before the app: asks the server who is signed in. No profiles service (local dev, no STORE) = the app as before.
+ * Any other failure (timeout, KV error) stays locked: falling back would show the owner's cached library to whoever is at the screen.
  * Otherwise: first-run setup, the profile picker, or the app for the signed-in profile.
  */
 export function ProfileGate({ children }: { children: (me: PublicProfile | null) => ReactNode }) {
-  const [state, setState] = useState<{ profiles: PublicProfile[]; me: string | null } | 'off' | null>(null)
+  const [state, setState] = useState<{ profiles: PublicProfile[]; me: string | null } | 'off' | 'error' | null>(null)
   const [pick, setPick] = useState<PublicProfile>()
+  const [tries, setTries] = useState(0)
   useEffect(() => {
     fetch('/api/profiles', { signal: AbortSignal.timeout(8000) })
-      .then(r => (r.ok && r.headers.get('content-type')?.includes('json') ? r.json() : 'off'))
-      .then(setState, () => setState('off'))
-  }, [])
+      .then(r => r.status === 503 || (r.ok && !r.headers.get('content-type')?.includes('json')) ? 'off' : r.ok ? r.json() : 'error')
+      .then(setState, () => setState('error'))
+  }, [tries])
   if (!state) return null
   if (state === 'off') return <>{children(null)}</>
+  if (state === 'error') return (
+    <Shell><div role="alert" className="space-y-4 text-center">
+      <p>Couldn't reach profiles. Your library stays locked until they load.</p>
+      <button onClick={() => { setState(null); setTries(t => t + 1) }} className="min-h-12 rounded-full amb-bg px-6 font-medium text-ink">Try again</button>
+    </div></Shell>
+  )
   const me = state.profiles.find(p => p.id === state.me)
-  if (me) { setProfilePrefix(me.owner ? '' : `p:${me.id}:`); return <>{children(me)}</> }
+  if (me) { setProfilePrefix(me.owner ? '' : `p:${me.id}:`, me.id); return <>{children(me)}</> }
   if (!state.profiles.length) return <Shell><ProfileForm first onDone={() => location.reload()} /></Shell>
   if (pick) return <Shell><Unlock p={pick} onBack={() => setPick(undefined)} /></Shell>
   return (
