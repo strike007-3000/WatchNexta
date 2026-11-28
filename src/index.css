@@ -49,3 +49,8 @@ body { min-height: 100dvh; overscroll-behavior-y: none; }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; }
 }
+
+/* iOS Safari zooms into any field under 16px on focus. */
+@media (max-width: 767px) {
+  input, select, textarea { font-size: 16px; }
+}

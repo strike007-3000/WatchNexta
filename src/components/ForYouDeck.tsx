@@ -29,7 +29,7 @@ function Card({ r, why, match, top, depth, onSave, onDismiss, onOpen }: { r: Rec
     >
       <motion.article animate={still ? {} : { rotate: depth * (depth % 2 ? 4 : -3), x: depth * (depth % 2 ? 16 : -12) }} transition={{ type: 'spring', damping: 26, stiffness: 260 }} className={`relative h-full overflow-hidden rounded-[28px] bg-ink-2 ring-1 ring-line ${top ? 'cue-glow' : ''}`}>
         {(r.backdrop ?? r.poster) && <img src={r.poster ?? r.backdrop} alt="" draggable={false} className="absolute inset-0 h-full w-full object-cover" />}
-        <div className="absolute inset-0 bg-gradient-to-t from-ink via-ink/70 to-transparent" />
+        <div className="absolute inset-0 bg-gradient-to-t from-ink from-25% via-ink/80 via-55% to-transparent" />
         <motion.span style={{ opacity: keep }} className="eyebrow absolute left-5 top-5 rotate-[-8deg] rounded-md border-2 border-cue px-2 py-1 !text-sm !text-cue">Up next</motion.span>
         <motion.span style={{ opacity: skip }} className="eyebrow absolute right-5 top-5 rotate-[8deg] rounded-md border-2 border-cut px-2 py-1 !text-sm !text-cut">Not for me</motion.span>
         <div className="absolute inset-x-0 bottom-0 space-y-3 p-6">

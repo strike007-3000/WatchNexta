@@ -58,7 +58,7 @@ export function Sheet({ open, onClose, label, children, wide }: { open: boolean;
                 <span className="h-1.5 w-11 rounded-full bg-paper/25" />
               </div>
             )}
-            <button onClick={onClose} aria-label="Close" className="absolute right-4 top-4 z-10 grid size-10 place-items-center rounded-full bg-ink/60 text-paper/80 backdrop-blur hover:bg-ink hover:text-paper">
+            <button onClick={onClose} aria-label="Close" className="absolute right-3 top-3 z-10 grid size-11 place-items-center rounded-full bg-ink/60 text-paper/80 backdrop-blur hover:bg-ink hover:text-paper">
               <svg width="14" height="14" viewBox="0 0 14 14" stroke="currentColor" strokeWidth="2" strokeLinecap="round"><path d="M1 1l12 12M13 1L1 13" /></svg>
             </button>
             <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain pb-[env(safe-area-inset-bottom)]">{children}</div>

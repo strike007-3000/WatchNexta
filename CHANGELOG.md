@@ -5,6 +5,7 @@ All notable changes to WatchCue. Newest first.
 ## 2026-11-28
 
 ### Fixed
+- Mobile polish: sort chips, the logo link, header buttons and the sheet close button are now 44px touch targets; form fields are 16px on phones so iOS Safari no longer zooms in on tap; the icon-only Add and Import header buttons now have screen-reader labels; For you card text sits on a stronger scrim so it stays legible over poster title art, and detail-sheet ratings always show one decimal (9.0, not 9).
 - Local model servers on any port (e.g. oMLX on 8008) now work: the CSP allows `http://localhost:*` instead of only Ollama and LM Studio ports.
 - The hosted Gemini proxy retries once with `gemini-3.5-flash-lite` when the chosen model is overloaded (503) or rate-limited (429).
 - AI replies no longer include `<thought>`/`<think>` reasoning blocks (seen with Gemma 4), which broke the connection test text and could break re-ranking.

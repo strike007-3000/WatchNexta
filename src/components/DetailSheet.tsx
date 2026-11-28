@@ -8,7 +8,7 @@ const Bar = ({ label, value, accent }: { label: string; value?: number; accent?:
     <div className="h-2 overflow-hidden rounded-full bg-paper/10">
       <div className={`h-full rounded-full transition-[width] duration-700 ease-out-quint ${accent ? 'amb-bg' : 'bg-paper/60'}`} style={{ width: `${(value ?? 0) * 10}%` }} />
     </div>
-    <span className={`num text-right text-sm ${value == null ? 'text-dim' : accent ? 'amb-text' : ''}`}>{value == null ? '–' : +value.toFixed(1)}</span>
+    <span className={`num text-right text-sm ${value == null ? 'text-dim' : accent ? 'amb-text' : ''}`}>{value == null ? '–' : value.toFixed(1)}</span>
   </div>
 )
 

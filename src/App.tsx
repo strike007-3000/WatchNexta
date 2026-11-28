@@ -115,7 +115,7 @@ export default function App() {
 
       <header className="sticky top-0 z-30 border-b border-line/50 bg-ink/40 backdrop-blur-xl">
         <div className="mx-auto flex h-16 max-w-[1400px] items-center gap-6 px-4 md:px-8">
-          <a href="/" className="flex items-center gap-2.5" aria-label="WatchCue home">
+          <a href="/" className="-mx-2 flex min-h-11 items-center gap-2.5 px-2" aria-label="WatchCue home">
             <span className="relative grid size-3 place-items-center"><span className="absolute size-3 animate-ping rounded-full amb-bg opacity-40 motion-reduce:hidden" /><span className="size-2.5 rounded-full amb-bg" /></span>
             <span className="display text-2xl" style={{ fontVariationSettings: '"wdth" 100, "opsz" 24' }}>WatchCue</span>
           </a>
@@ -130,9 +130,9 @@ export default function App() {
             </nav>
           )}
           <div className="ml-auto flex items-center gap-1">
-            {lib && <button onClick={() => setOpen({ kind: 'add' })} className="flex min-h-10 items-center gap-2 rounded-full px-3 text-sm text-paper/80 hover:bg-paper/10 hover:text-paper" title="Add a show (/)">{icon('M10 4v12M4 10h12')}<span className="hidden sm:inline">Add show</span></button>}
-            {lib && <button onClick={() => setOpen({ kind: 'import' })} className="flex min-h-10 items-center gap-2 rounded-full px-3 text-sm text-paper/80 hover:bg-paper/10 hover:text-paper">{icon('M10 3v10m0 0l-4-4m4 4l4-4M4 16h12')}<span className="hidden sm:inline">Import</span></button>}
-            <button onClick={() => setOpen({ kind: 'settings' })} aria-label="Settings" className="grid size-10 place-items-center rounded-full text-paper/80 hover:bg-paper/10 hover:text-paper">{icon('M4 6h8m4 0h0M4 14h2m4 0h6M14 4v4M8 12v4')}</button>
+            {lib && <button onClick={() => setOpen({ kind: 'add' })} aria-label="Add show" className="flex min-h-11 min-w-11 justify-center items-center gap-2 rounded-full px-3 text-sm text-paper/80 hover:bg-paper/10 hover:text-paper" title="Add a show (/)">{icon('M10 4v12M4 10h12')}<span className="hidden sm:inline">Add show</span></button>}
+            {lib && <button onClick={() => setOpen({ kind: 'import' })} aria-label="Import" className="flex min-h-11 min-w-11 justify-center items-center gap-2 rounded-full px-3 text-sm text-paper/80 hover:bg-paper/10 hover:text-paper">{icon('M10 3v10m0 0l-4-4m4 4l4-4M4 16h12')}<span className="hidden sm:inline">Import</span></button>}
+            <button onClick={() => setOpen({ kind: 'settings' })} aria-label="Settings" className="grid size-11 place-items-center rounded-full text-paper/80 hover:bg-paper/10 hover:text-paper">{icon('M4 6h8m4 0h0M4 14h2m4 0h6M14 4v4M8 12v4')}</button>
           </div>
         </div>
       </header>
@@ -164,7 +164,7 @@ export default function App() {
                 className="min-h-11 flex-1 rounded-full bg-ink-2/70 px-5 text-[15px] ring-1 ring-line backdrop-blur placeholder:text-dim focus:outline-none focus:ring-2 focus:ring-cue sm:max-w-xs" />
               <div className="flex rounded-full bg-ink-2/70 p-1 ring-1 ring-line" role="group" aria-label="Sort">
                 {(Object.keys(SORTS) as (keyof typeof SORTS)[]).map(k => (
-                  <button key={k} onClick={() => setSort(k)} aria-pressed={sort === k} className={`rounded-full px-3.5 py-1.5 text-sm transition ${sort === k ? 'bg-paper text-ink' : 'text-paper/70 hover:text-paper'}`}>{SORTS[k]}</button>
+                  <button key={k} onClick={() => setSort(k)} aria-pressed={sort === k} className={`min-h-11 rounded-full px-3.5 text-sm transition ${sort === k ? 'bg-paper text-ink' : 'text-paper/70 hover:text-paper'}`}>{SORTS[k]}</button>
                 ))}
               </div>
             </div>
