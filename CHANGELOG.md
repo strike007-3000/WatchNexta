@@ -27,7 +27,8 @@ All notable changes to WatchCue. Newest first.
 - New seasons tab: season 2+ premieres within ±14 days for shows that are running or ended in the past year, with air date and streaming service, checked against TMDB once a day per show. Each can be hidden until its next season.
 - Optional server copy of your library in Cloudflare KV (`STORE` binding, behind the passphrase), shared across devices. Settings stay in the browser.
 - *While you were away* in the New seasons tab: seasons that aired since your last visit, even if that was more than 14 days ago.
-- Settings → *Re-match shows missing TMDB data* finds TMDB ids for shows imported via TVmaze.
+- Settings → *Re-match shows missing TMDB data* finds TMDB ids for shows imported via TVmaze. Always shown when TMDB is available.
+- *I've watched S2* (or *Skip S3* for upcoming seasons) at the top of a show's detail sheet removes it from New seasons until its next season.
 - For you deck: cards behind the top one fan out, a poster strip (desktop) or dots (mobile) show progress through the batch, and clicking an upcoming poster jumps to it. Respects reduced-motion settings.
 - Hosted Gemini provider: `functions/api/gemini.ts` proxies Gemini with the `GEMINI_API_KEY` Pages secret, so the key never reaches the browser. Pick "Google Gemini (hosted key)" in Settings.
 - The hosted Gemini proxy also accepts Gemma models (`gemma-*`), e.g. `gemma-4-31b-it`.

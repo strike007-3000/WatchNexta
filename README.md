@@ -5,7 +5,7 @@ Import your IMDb history, see your taste laid out, and swipe through series pick
 - **Taste DNA**: a one-line filter bar that opens into rating bars, genre chips (match **All** or **Any**) and a decade scrubber, all filtering your library live.
 - **Ambient cinema**: the page takes on the colour and blurred image of whichever show you're looking at.
 - **Tonight's 10**: a swipe deck of TMDB recommendations dealt ten at a time, each with a match percentage and the shows that led to it. Right saves to Up next, left skips.
-- **New seasons**: a tab of shows in your library with a new season airing in the past or next two weeks, with the air date and where it streams in your country. Seasons that aired since your last visit are grouped under *While you were away*, so nothing is missed while the app is closed. Refreshed from TMDB once a day. Hide one and it stays hidden until its next season.
+- **New seasons**: a tab of shows in your library with a new season airing in the past or next two weeks, with the air date and where it streams in your country. Seasons that aired since your last visit are grouped under *While you were away*, so nothing is missed while the app is closed. Refreshed from TMDB once a day. Mark a season watched (or skip an upcoming one) and it stays off the list until the next season.
 - **Undo**: removing a show from your library can be undone for a few seconds.
 - **Bring your own data**: drop any IMDb CSV export into the app. It's parsed in your browser and never uploaded.
 - **Optional AI**: re-rank picks with Gemini, Claude, OpenAI, OpenRouter, a local Ollama/LM Studio model, or Cloudflare Workers AI.

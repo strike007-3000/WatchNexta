@@ -68,7 +68,7 @@ export default function App() {
     const genreMap = tmdb && await probeTmdb(tmdb)
     if (!tmdb || !genreMap || !missing.length) return { found: 0, of: missing.length }
     const got = new Map((await pool(missing, 4, s => enrichShow(s, { tmdb, genreMap, region }))).filter(s => s.tmdbId).map(s => [s.id, s]))
-    if (got.size) setLocalLib(l => l && { ...l, shows: l.shows.map(s => got.get(s.id) ?? s) })
+    if (got.size) saveShows(shows.map(s => got.get(s.id) ?? s))
     return { found: got.size, of: missing.length }
   }
   const watched = async (r: Rec) => {
@@ -269,8 +269,14 @@ export default function App() {
       )}
 
       <Sheet open={!!openShow} onClose={close} label={openShow?.title ?? 'Show'} wide>
-        {openShowHere && <Detail show={openShowHere} tmdb={tmdb} region={region} footer={<div className="flex flex-wrap gap-6">
-          {openNew && <button onClick={() => { setSeasonHidden(h => [...h, `${openNew.show.tmdbId}:${openNew.n}`]); close() }} className="text-sm text-dim underline-offset-4 hover:text-paper hover:underline">Hide from New seasons until S{openNew.n + 1}</button>}
+        {openShowHere && <Detail show={openShowHere} tmdb={tmdb} region={region} actions={openNew && (
+          <div className="flex flex-wrap items-center gap-3">
+            <button onClick={() => { setSeasonHidden(h => [...h, `${openNew.show.tmdbId}:${openNew.n}`]); close() }} className="min-h-11 rounded-full amb-bg px-5 text-sm font-medium text-ink">
+              {openNew.days <= 0 ? `I've watched S${openNew.n}` : `Skip S${openNew.n}`}
+            </button>
+            <span className="text-sm text-dim">Removes it from New seasons until S{openNew.n + 1}.</span>
+          </div>
+        )} footer={<div className="flex flex-wrap gap-6">
           <button onClick={() => { setRemoved({ show: openShow!, at: shows.indexOf(openShow!) }); saveShows(shows.filter(s => s.id !== openShowHere.id)); close() }} className="text-sm text-dim underline-offset-4 hover:text-cut hover:underline">Remove from library</button>
         </div>} />}
       </Sheet>
@@ -306,7 +312,7 @@ export default function App() {
         <AddShow tmdb={tmdb} region={region} owned={new Set(shows.flatMap(s => [s.id, `tmdb:${s.tmdbId}`]))} onAdd={s => { addShow(s); setFocus(s.id); close(); setTab('library') }} />
       </Sheet>
       <Sheet open={open?.kind === 'settings'} onClose={close} label="Settings">
-        <SettingsPanel s={{ ...settings, region }} set={setSettings} hasProxy={hasProxy} local={!!localLib} onRematch={tmdb && localLib && shows.some(s => !s.tmdbId && s.imdbId) ? rematch : undefined}
+        <SettingsPanel s={{ ...settings, region }} set={setSettings} hasProxy={hasProxy} local={!!localLib} onRematch={tmdb ? rematch : undefined}
           onResetDismissed={() => setDismissed([])} onClear={() => { setLocalLib(null); close() }}
           onExport={() => { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([JSON.stringify(lib, null, 1)], { type: 'application/json' })); a.download = 'watchcue-library.json'; a.click() }} />
       </Sheet>

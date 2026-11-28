@@ -174,7 +174,7 @@ export function SettingsPanel({ s, set, hasProxy, onResetDismissed, onExport, on
         <div className="flex flex-wrap gap-3">
           <Btn onClick={onExport}>Export library (JSON)</Btn>
           <Btn onClick={onResetDismissed}>Bring back dismissed picks</Btn>
-          {onRematch && <Btn onClick={async () => { setRematched('Matching…'); const r = await onRematch(); setRematched(`Matched ${r.found} of ${r.of} shows`) }}>Re-match shows missing TMDB data</Btn>}
+          {onRematch && <Btn onClick={async () => { setRematched('Matching…'); const r = await onRematch(); setRematched(r.of ? `Matched ${r.found} of ${r.of} shows` : 'Every show already has TMDB data.') }}>Re-match shows missing TMDB data</Btn>}
           {local && <Btn className="!text-cut" onClick={() => confirm('Remove your imported library and added shows? This also clears the copy saved on your site, if there is one.') && onClear()}>Clear my library</Btn>}
         </div>
         {rematched && <p role="status" className="text-sm text-dim">{rematched}</p>}
