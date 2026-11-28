@@ -86,7 +86,7 @@ export default function App({ me }: { me: PublicProfile | null }) {
     const genreMap = tmdb && await probeTmdb(tmdb)
     if (!tmdb || !genreMap || !missing.length) return { found: 0, of: missing.length }
     const got = new Map((await pool(missing, 4, s => enrichShow(s, { tmdb, genreMap, region }))).filter(s => s.tmdbId).map(s => [s.id, s]))
-    if (got.size) setLocalLib(l => { const base = l ?? siteLib; return base && { ...base, shows: base.shows.map(s => got.get(s.id) ?? s) } })
+    if (got.size) setLocalLib(l => { const base = l ?? siteLib; return base && { ...base, shows: base.shows.map(s => { const g = got.get(s.id); return g ? { ...g, yourRating: s.yourRating, vote: s.vote } : s }) } }) // keep votes and ratings changed while TMDB answered
     return { found: got.size, of: missing.length }
   }
   const watched = async (r: Rec) => {
@@ -98,10 +98,12 @@ export default function App({ me }: { me: PublicProfile | null }) {
   const mine = useMemo(() => new Set(settings.services ?? []), [settings.services])
   const mineOn = onMine && mine.size > 0
   const onSvc = (p?: Provider[]) => !!p?.some(x => mine.has(x.name))
+  // Services not known for this country yet (e.g. after a country change) don't hide a show you own or saved.
+  const maybeOnSvc = (p?: Provider[]) => !p || onSvc(p)
   const infoHere = (id: number) => (recInfo[id]?.r === region ? recInfo[id] : undefined)
 
   const visible = useMemo(() => {
-    const out = shows.filter(s => pass(s, f) && (!mineOn || onSvc(providersIn(s, region, lib?.region))))
+    const out = shows.filter(s => pass(s, f) && (!mineOn || maybeOnSvc(providersIn(s, region, lib?.region))))
     return out.sort(sort === 'title' ? (a, b) => a.title.localeCompare(b.title) : sort === 'year' ? (a, b) => (b.year ?? 0) - (a.year ?? 0) : (a, b) => score(b) - score(a))
   }, [shows, f, sort, mineOn, mine, region, lib?.region]) // eslint-disable-line react-hooks/exhaustive-deps -- onSvc reads mine
 
@@ -111,6 +113,7 @@ export default function App({ me }: { me: PublicProfile | null }) {
     const pos = new Map(aiOrder.map((id, i) => [id, i]))
     return [...r].sort((a, b) => (pos.get(a.tmdbId) ?? 1e3) - (pos.get(b.tmdbId) ?? 1e3))
   }, [shows, dismissed, upNext, aiOrder])
+  // shortcut: the deck only shows picks with known services, fetched for the top 60; widen the window if the filtered deck runs dry.
   const recs = useMemo(() => (mineOn ? allRecs.filter(r => onSvc(infoHere(r.tmdbId)?.p)) : allRecs), [allRecs, mineOn, mine, recInfo, region]) // eslint-disable-line react-hooks/exhaustive-deps
 
   // Status, seasons and services for Up next and the top picks; the top 60 when filtering by service, so the deck has enough to show.
@@ -135,11 +138,18 @@ export default function App({ me }: { me: PublicProfile | null }) {
       .then(rs => { if (live) setSeasonMap(m => ({ ...m, ...Object.fromEntries(rs.filter(r => r !== null)) })) })
     return () => { live = false }
   }, [tmdb, shows, seasonsReady, wake]) // eslint-disable-line react-hooks/exhaustive-deps -- seasonMap is written here; re-running on it would loop
-  const fresh = useMemo(() => newSeasons(shows, seasonMap, seasonHidden, new Date(), visits.prev), [shows, seasonMap, seasonHidden, visits.prev])
+  // Today's date, re-read every minute and when the tab comes back, so a tab left open rolls over at midnight.
+  const [day, setDay] = useState(today)
+  useEffect(() => {
+    const tick = () => setDay(today())
+    const t = setInterval(tick, 60_000); document.addEventListener('visibilitychange', tick)
+    return () => { clearInterval(t); document.removeEventListener('visibilitychange', tick) }
+  }, [])
+  const fresh = useMemo(() => newSeasons(shows, seasonMap, seasonHidden, new Date(), visits.prev), [shows, seasonMap, seasonHidden, visits.prev, day]) // eslint-disable-line react-hooks/exhaustive-deps -- day re-runs it at midnight
   // Aired since your last visit: the catch-up for days the app was closed.
   const away = visits.prev ? fresh.filter(x => x.days < 0 && x.air >= visits.prev!) : []
   const now = fresh.filter(x => !away.includes(x))
-  const later = useMemo(() => newSeasons(shows, seasonMap, seasonHidden, new Date(), undefined, true).filter(x => !fresh.some(y => y.show.id === x.show.id)), [shows, seasonMap, seasonHidden, fresh])
+  const later = useMemo(() => newSeasons(shows, seasonMap, seasonHidden, new Date(), undefined, true).filter(x => !fresh.some(y => y.show.id === x.show.id)), [shows, seasonMap, seasonHidden, fresh, day]) // eslint-disable-line react-hooks/exhaustive-deps -- day re-runs it at midnight
   const seasonTiles = (xs: typeof fresh): Tile[] => xs.map(x => ({ key: x.show.id, title: x.show.title, poster: x.show.poster, sub: seasonLabel(x, providersIn(x.show, region, lib?.region)?.[0]?.name) }))
 
   const byId = useMemo(() => new Map(shows.map(s => [s.id, s])), [shows])
@@ -181,9 +191,9 @@ export default function App({ me }: { me: PublicProfile | null }) {
   }, [shows])
 
   const libTiles: Tile[] = visible.map(s => ({ key: s.id, title: s.title, year: s.year, poster: s.poster, rating: s.imdbRating ?? s.tmdbRating, mine: s.yourRating, badge: s.kind === 'mini' ? 'Mini' : s.kind === 'special' ? 'Special' : undefined }))
-  const upTiles: Tile[] = upNext.filter(r => !mineOn || onSvc(infoHere(r.tmdbId)?.p)).map(r => ({ key: String(r.tmdbId), title: r.title, year: r.year, poster: r.poster, rating: r.rating, sub: [infoHere(r.tmdbId)?.p.find(p => mine.has(p.name))?.name, infoHere(r.tmdbId)?.st === 'Canceled' && 'Canceled'].filter(Boolean).join(' · ') || undefined }))
+  const upTiles: Tile[] = upNext.filter(r => !mineOn || maybeOnSvc(infoHere(r.tmdbId)?.p)).map(r => ({ key: String(r.tmdbId), title: r.title, year: r.year, poster: r.poster, rating: r.rating, sub: [infoHere(r.tmdbId)?.p.find(p => mine.has(p.name))?.name, infoHere(r.tmdbId)?.st === 'Canceled' && 'Canceled'].filter(Boolean).join(' · ') || undefined }))
   const openShow = open?.kind === 'show' ? byId.get(open.id) : undefined
-  const openNew = fresh.find(x => x.show.id === openShow?.id)
+  const openNew = [...fresh, ...later].find(x => x.show.id === openShow?.id) // Coming later cards get Skip too
   // Saved providers may be for another country; tag them so Detail refetches for this one.
   const ownedIds = useMemo(() => new Set([...shows.map(s => s.tmdbId), ...dismissed]), [shows, dismissed])
   const moreLike = openShow?.recs?.filter(c => !ownedIds.has(c.tmdbId)).slice(0, 12)

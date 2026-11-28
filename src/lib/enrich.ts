@@ -41,7 +41,7 @@ const toCandidate = (r: any, genreMap: Record<number, string>): Candidate => ({
 })
 
 /** Subscription (or free) services for one country from a TMDB response with watch/providers appended. */
-const servicesIn = (prov: any): Provider[] => (prov?.flatrate ?? prov?.free ?? prov?.ads ?? []).slice(0, 6).map((p: any) => ({ name: p.provider_name, logo: img(p.logo_path, 'w92')! }))
+const servicesIn = (prov: any): Provider[] => (prov?.flatrate ?? prov?.free ?? prov?.ads ?? []).map((p: any) => ({ name: p.provider_name, logo: img(p.logo_path, 'w92')! }))
 const providersOf = (d: any, region: string): Provider[] => servicesIn(d['watch/providers']?.results?.[region])
 
 /** Every country's subscription/free services from a TMDB /tv/{id}/watch/providers response. Countries with none are left out. */
