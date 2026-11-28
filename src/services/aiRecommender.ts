@@ -43,8 +43,11 @@ export async function ask(s: AiSettings, system: string, user: string): Promise<
   })
   if (!r.ok) throw new Error(`${p.label} replied ${r.status}: ${(await r.text()).slice(0, 200)}`)
   const j = await r.json()
-  return j.choices?.[0]?.message?.content ?? j.response ?? ''
+  return stripThinking(j.choices?.[0]?.message?.content ?? j.response ?? '')
 }
+
+/** Drops reasoning blocks some models (Gemma, DeepSeek, Qwen) put in the reply text, even if unclosed. */
+export const stripThinking = (t: string) => t.replace(/<(thought|think)>[\s\S]*?(<\/\1>|$)/g, '').trim()
 
 /**
  * Re-ranks candidates for a free-text request. The model may only return ids from the list, so it can't invent shows.

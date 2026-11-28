@@ -4,6 +4,9 @@ All notable changes to WatchCue. Newest first.
 
 ## 2026-11-28
 
+### Fixed
+- AI replies no longer include `<thought>`/`<think>` reasoning blocks (seen with Gemma 4), which broke the connection test text and could break re-ranking.
+
 ### Added
 - Hosted Gemini provider: `functions/api/gemini.ts` proxies Gemini with the `GEMINI_API_KEY` Pages secret, so the key never reaches the browser. Pick "Google Gemini (hosted key)" in Settings.
 - The hosted Gemini proxy also accepts Gemma models (`gemma-*`), e.g. `gemma-4-31b-it`.

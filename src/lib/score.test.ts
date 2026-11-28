@@ -2,6 +2,7 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { recommend, reasonText } from './score.ts'
 import { parseImdbCsv } from './csv.ts'
+import { stripThinking } from '../services/aiRecommender.ts'
 import type { Show } from './types.ts'
 
 const c = (tmdbId: number, genres = ['Drama']) => ({ tmdbId, title: `T${tmdbId}`, genres })
@@ -34,4 +35,11 @@ import { stripTags } from './enrich'
 test('stripTags removes tags and stray brackets', () => {
   assert.equal(stripTags('<p>Hi <b>there</b></p>'), 'Hi there')
   assert.equal(stripTags('<scr<script>ipt>x'), 'iptx')
+})
+
+test('stripThinking removes reasoning blocks', () => {
+  assert.equal(stripThinking('<thought>The user wants ready</thought>ready'), 'ready')
+  assert.equal(stripThinking('<think>a</think>\n[1,2]'), '[1,2]')
+  assert.equal(stripThinking('ok<thought>cut off'), 'ok')
+  assert.equal(stripThinking('plain'), 'plain')
 })
