@@ -18,7 +18,7 @@ export function Detail({ show, tmdb, region, why, actions, footer }: { show: Sho
   const [play, setPlay] = useState(false)
   useEffect(() => {
     setFull(show); setPlay(false)
-    if (!tmdb || !show.tmdbId || show.providers) return
+    if (!tmdb || !show.tmdbId || (show.providers?.length && show.providersRegion === region)) return
     let live = true
     tmdbDetails(tmdb, show.tmdbId, show, {}, region).then(d => live && setFull(d)).catch(() => {})
     return () => { live = false }

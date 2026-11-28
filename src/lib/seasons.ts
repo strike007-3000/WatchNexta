@@ -38,6 +38,9 @@ export interface NewSeason { show: Show; n: number; air: string; days: number }
 export const nextVisits = (v: Visits, t: string): Visits => (v.last === t ? v : { prev: v.last, last: t })
 export interface Visits { prev?: string; last?: string }
 
+/** A show's saved streaming services, or undefined if they were fetched for another country. Old shows fall back to the library's country. */
+export const providersIn = (s: Show, region: string, libRegion?: string) => ((s.providersRegion ?? libRegion) === region ? s.providers : undefined)
+
 /** Shows whose season 2+ premieres within ±WINDOW_DAYS of today (or back to `since`, your last visit, if earlier) and isn't dismissed, soonest first. */
 export function newSeasons(shows: Show[], map: SeasonMap, dismissed: string[], now = new Date(), since?: string): NewSeason[] {
   const t = today(now), hide = new Set(dismissed)
@@ -53,9 +56,8 @@ export function newSeasons(shows: Show[], map: SeasonMap, dismissed: string[], n
   }).sort((a, b) => a.air.localeCompare(b.air))
 }
 
-export function seasonLabel(x: NewSeason) {
+export function seasonLabel(x: NewSeason, on = x.show.providers?.[0]?.name) {
   const when = x.days > 1 ? `airs ${new Date(x.air + 'T00:00').toLocaleDateString(undefined, { month: 'short', day: 'numeric' })}`
     : x.days === 1 ? 'airs tomorrow' : x.days === 0 ? 'airs today' : x.days === -1 ? 'aired yesterday' : `aired ${-x.days} days ago`
-  const on = x.show.providers?.[0]?.name
   return `S${x.n} · ${when}${on ? ` · ${on}` : ''}`
 }

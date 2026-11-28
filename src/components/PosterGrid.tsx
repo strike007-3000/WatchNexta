@@ -12,7 +12,7 @@ export function PosterGrid({ tiles, onFocus, onOpen, empty }: { tiles: Tile[]; o
     const io = new IntersectionObserver(es => { const e = es.find(x => x.isIntersecting); if (e) onFocus((e.target as HTMLElement).dataset.key!) }, { rootMargin: '-48% 0px -48% 0px' })
     ref.current.querySelectorAll('li').forEach(li => io.observe(li))
     return () => io.disconnect()
-  }, [tiles, onFocus])
+  }, [tiles.map(t => t.key).join(), onFocus]) // eslint-disable-line react-hooks/exhaustive-deps -- rebuild only when the set of cards changes
 
   if (!tiles.length) return <>{empty}</>
   return (

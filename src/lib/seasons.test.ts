@@ -21,7 +21,7 @@ test('newSeasons keeps ±14 days, drops dismissed, sorts by air date', () => {
   const map = { 1: { n: 2, air: '2026-12-12', at }, 2: { n: 3, air: '2026-11-24', at }, 3: { n: 2, air: '2026-12-13', at }, 4: { n: 5, air: '2026-11-14', at }, 5: { n: 2, air: '2026-11-29', at } }
   const out = newSeasons(shows, map, ['5:2'], now)
   assert.deepEqual(out.map(x => x.show.tmdbId), [4, 2, 1])
-  assert.deepEqual(out.map(seasonLabel), ['S5 · aired 14 days ago', 'S3 · aired 4 days ago', `S2 · airs ${new Date('2026-12-12T00:00').toLocaleDateString(undefined, { month: 'short', day: 'numeric' })}`])
+  assert.deepEqual(out.map(x => seasonLabel(x)), ['S5 · aired 14 days ago', 'S3 · aired 4 days ago', `S2 · airs ${new Date('2026-12-12T00:00').toLocaleDateString(undefined, { month: 'short', day: 'numeric' })}`])
 })
 
 test('due skips recent checks, long-ended shows, and shows without a TMDB id', () => {

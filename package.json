@@ -12,7 +12,7 @@
     "build": "tsc -b && tsc -p functions && vite build",
     "preview": "vite preview",
     "deploy": "npm run build && rm -f dist/library.json && wrangler pages deploy dist",
-    "test": "tsx --test src/lib/*.test.ts"
+    "test": "tsx --test src/lib/*.test.ts test/*.test.ts"
   },
   "dependencies": {
     "@fontsource-variable/bricolage-grotesque": "^5.3.0",

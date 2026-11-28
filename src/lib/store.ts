@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
+import { validShape } from './shape'
 
 // One IndexedDB object store of key → value. No size cap worth worrying about, unlike localStorage's ~5 MB.
 let dbp: Promise<IDBDatabase> | undefined
@@ -21,7 +22,7 @@ const SYNCED = new Set(['wc:library', 'wc:upNext', 'wc:dismissed', 'wc:seasons',
 /** Server copy: { v } when the server holds the key (v may be null = cleared), {} when it never did, undefined when there is no server store (local dev, or STORE not bound). */
 async function remoteGet(key: string): Promise<{ v?: unknown } | undefined> {
   try {
-    const r = await fetch(`/api/store/${key}`)
+    const r = await fetch(`/api/store/${key}`, { signal: AbortSignal.timeout(8000) }) // a hung server must not block startup
     return r.ok && r.headers.get('content-type')?.includes('json') ? await r.json() : undefined
   } catch { return undefined }
 }
@@ -46,7 +47,8 @@ function scheduleSync(key: string, v: unknown, delay = 1500) {
 async function load<T>(key: string): Promise<T | undefined> {
   const rem = SYNCED.has(key) ? await remoteGet(key) : undefined
   hasServer[key] = !!rem
-  const local = await loadLocal<T>(key)
+  const local = await loadLocal<T>(key).then(x => (x === undefined || validShape(key, x) ? x : (console.warn(`Ignoring malformed local ${key}`), undefined)))
+  if (rem && 'v' in rem && !validShape(key, rem.v)) { console.warn(`Ignoring malformed server ${key}`); delete rem.v }
   if (!rem) return local
   // Upload this browser's copy if it has unsynced changes, or if the server has never held this key (first run).
   if (await idbGet(PENDING(key)) || (local !== undefined && !('v' in rem))) { scheduleSync(key, local ?? null, 0); return local }

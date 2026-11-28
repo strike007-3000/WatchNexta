@@ -5,6 +5,12 @@ All notable changes to WatchCue. Newest first.
 ## 2026-11-28
 
 ### Fixed
+- Saved values with the wrong shape are rejected by the server and ignored by the browser instead of crashing every synced device.
+- Streaming services are tagged with their country and refetched when it differs or the saved list is empty.
+- Sheets trap keyboard focus and make the page behind inert; background swipe cards are hidden from screen readers.
+- Startup and TMDB requests time out (8 s / 15 s) instead of waiting forever.
+- The poster grid rebuilds its touch observer only when its cards change.
+- `npm run ingest` refetches cached responses older than 7 days (`REFRESH=1` ignores the cache).
 - Sync no longer drops edits: server writes are debounced and retried, and unsynced local changes win on reload.
 - Clearing the library on one device no longer gets undone by another device re-uploading its copy.
 - Re-match, Add show, Watched it and Undo edit the current library, so a slow request can't overwrite newer changes or restore a cleared library.
@@ -27,7 +33,14 @@ All notable changes to WatchCue. Newest first.
 - The hosted Gemini proxy retries once with `gemini-3.5-flash-lite` when the chosen model is overloaded (503) or rate-limited (429).
 - AI replies no longer include `<thought>`/`<think>` reasoning blocks (seen with Gemma 4), which broke the connection test text and could break re-ranking.
 
+### Removed
+- Unused `tmdbClient` `base` option, `.no-scrollbar` styles and the filter re-exports from `TasteDNA`.
+
 ### Security
+- Session cookie is signed and expires server-side after 30 days; existing sessions must sign in once more.
+- 10 wrong passphrases per IP per 15 minutes lock that IP out (when `STORE` is bound).
+- Anti-framing headers on every response.
+- Workers AI route accepts only known text-model families; AI routes reject bodies over 50 kB before parsing.
 - Switching AI provider clears the saved API key, so it can't be sent to a different provider.
 - `npm run deploy` drops `library.json` from the upload; README and SECURITY.md cover setting Pages Functions to fail closed.
 - Wrangler is pinned as a dev dependency, and `npm run build` type-checks `functions/`.

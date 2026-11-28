@@ -3,7 +3,6 @@ import { useId, useMemo, useState } from 'react'
 import type { Show } from '../lib/types'
 
 import { bucket, decade, NO_FILTERS, pass, type Filters } from '../lib/filters'
-export { bucket, NO_FILTERS, pass, type Filters } from '../lib/filters'
 
 const toggle = <T,>(xs: T[], x: T) => (xs.includes(x) ? xs.filter(y => y !== x) : [...xs, x])
 

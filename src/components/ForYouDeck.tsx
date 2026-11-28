@@ -17,6 +17,7 @@ function Card({ r, why, match, top, depth, onSave, onDismiss, onOpen }: { r: Rec
 
   return (
     <motion.div
+      inert={!top} aria-hidden={!top} // only the top card is real content; the ones behind are decoration
       className="absolute inset-0 touch-pan-y select-none"
       style={{ x, rotate: still ? 0 : rot, zIndex: 10 - depth }}
       initial={still ? { opacity: 0 } : { scale: 0.9, y: 30, opacity: 0 }}
@@ -77,19 +78,17 @@ export function ForYouDeck({ recs, why, onSave, onDismiss, onOpen }: { recs: Rec
     addEventListener('keydown', k); return () => removeEventListener('keydown', k)
   })
 
-  if (!stack.length && recs.length) return (
-    <div className="grid h-[max(22rem,calc(100dvh-26rem))] md:h-[min(560px,64dvh)] place-items-center rounded-[28px] border border-dashed border-line p-8 text-center">
-      <div>
-        <p className="display text-3xl">That's tonight's {batch.length}</p>
-        <p className="mt-2 text-sm text-dim">{saved ? `You saved ${saved} to Up next.` : 'Nothing saved this round.'}</p>
-        <button onClick={deal} className="mt-6 min-h-11 rounded-full amb-bg px-5 text-sm font-medium text-ink">Deal {Math.min(BATCH, recs.length)} more</button>
-      </div>
-    </div>
-  )
-
   if (!stack.length) return (
     <div className="grid h-[max(22rem,calc(100dvh-26rem))] md:h-[min(560px,64dvh)] place-items-center rounded-[28px] border border-dashed border-line p-8 text-center">
-      <div><p className="display text-3xl">That's the whole deck</p><p className="mt-2 text-sm text-dim">Add more shows to your library, or reset dismissed picks in Settings.</p></div>
+      {recs.length ? (
+        <div>
+          <p className="display text-3xl">That's tonight's {batch.length}</p>
+          <p className="mt-2 text-sm text-dim">{saved ? `You saved ${saved} to Up next.` : 'Nothing saved this round.'}</p>
+          <button onClick={deal} className="mt-6 min-h-11 rounded-full amb-bg px-5 text-sm font-medium text-ink">Deal {Math.min(BATCH, recs.length)} more</button>
+        </div>
+      ) : (
+        <div><p className="display text-3xl">That's the whole deck</p><p className="mt-2 text-sm text-dim">Add more shows to your library, or reset dismissed picks in Settings.</p></div>
+      )}
     </div>
   )
 

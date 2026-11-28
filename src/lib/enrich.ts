@@ -8,11 +8,11 @@ export const img = (path: string | null | undefined, size = 'w342') => (path ? I
 const yearOf = (d?: string) => (d ? +d.slice(0, 4) || undefined : undefined)
 
 /** Builds a TMDB client. A token goes straight to TMDB; without one we use our own /api/tmdb proxy. */
-export function tmdbClient(opts: { token?: string; base?: string; fetchImpl?: typeof fetch } = {}): Tmdb {
+export function tmdbClient(opts: { token?: string; fetchImpl?: typeof fetch } = {}): Tmdb {
   const f = opts.fetchImpl ?? fetch
   return async path => {
-    const url = opts.token ? `https://api.themoviedb.org/3${path}` : `${opts.base ?? ''}/api/tmdb${path}`
-    const r = await f(url, { headers: opts.token ? { Authorization: `Bearer ${opts.token}` } : {} })
+    const url = opts.token ? `https://api.themoviedb.org/3${path}` : `/api/tmdb${path}`
+    const r = await f(url, { headers: opts.token ? { Authorization: `Bearer ${opts.token}` } : {}, signal: AbortSignal.timeout(15_000) })
     if (!r.ok) throw new Error(`TMDB ${r.status} on ${path}`)
     return r.json()
   }
@@ -59,6 +59,7 @@ export async function tmdbDetails(tmdb: Tmdb, id: number, base: Show, genreMap: 
     poster: img(d.poster_path) ?? base.poster,
     backdrop: img(d.backdrop_path, 'w1280') ?? base.backdrop,
     network: d.networks?.[0]?.name,
+    providersRegion: region,
     providers: (prov?.flatrate ?? prov?.free ?? prov?.ads ?? []).slice(0, 6).map((p: any) => ({ name: p.provider_name, logo: img(p.logo_path, 'w92')! })),
     trailer: trailer?.key,
     recs: (d.recommendations?.results ?? []).slice(0, 20).map((r: any) => toCandidate(r, genreMap)),

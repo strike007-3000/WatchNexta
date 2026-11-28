@@ -1,9 +1,9 @@
 /**
  * One-time build step: ./data/*.csv (your IMDb exports) → public/library.json.
- * Uses TMDB when TMDB_READ_TOKEN is set, otherwise TVmaze. Responses are cached in .cache/ so re-runs are instant.
+ * Uses TMDB when TMDB_READ_TOKEN is set, otherwise TVmaze. Responses are cached in .cache/ for 7 days (REFRESH=1 ignores the cache).
  */
 import { readFile, writeFile, mkdir, readdir } from 'node:fs/promises'
-import { existsSync } from 'node:fs'
+import { existsSync, statSync } from 'node:fs'
 import { createHash } from 'node:crypto'
 import { parseImdbCsv } from '../src/lib/csv.ts'
 import { enrichShow, pool, probeTmdb, tmdbClient } from '../src/lib/enrich.ts'
@@ -17,7 +17,8 @@ await mkdir('.cache', { recursive: true })
 const cachedFetch: typeof fetch = async (input, init) => {
   const url = String(input)
   const file = `.cache/${createHash('sha1').update(url).digest('hex')}.json`
-  if (existsSync(file)) return new Response(await readFile(file, 'utf8'))
+  const fresh = existsSync(file) && !process.env.REFRESH && Date.now() - statSync(file).mtimeMs < 7 * 864e5 // streaming services and recs change
+  if (fresh) return new Response(await readFile(file, 'utf8'))
   if (url.includes('tvmaze')) await new Promise(r => setTimeout(r, 550))
   const r = await fetch(url, init)
   const body = await r.text()

@@ -7,27 +7,29 @@ WatchCue is a static Vite + React 19 + TypeScript app with Tailwind v4 and `moti
 | Path | What it does |
 |---|---|
 | `src/App.tsx` | App shell: tabs (Library, New seasons, For you, Up next), header and mobile nav, sheets, filter/sort state, undo toast. |
-| `src/components/TasteDNA.tsx` | Collapsible filter panel. Re-exports the filter logic from `src/lib/filters.ts`. |
+| `src/components/TasteDNA.tsx` | Collapsible filter panel. Filter logic lives in `src/lib/filters.ts`. |
 | `src/components/PosterGrid.tsx` | Poster wall. Hover, focus or scroll-centre sets the ambient show. |
 | `src/components/ForYouDeck.tsx` | Swipe deck dealt in batches of 10, with match % and end card. |
 | `src/components/DetailSheet.tsx` | Show detail: trailer, ratings, providers. Takes `actions` (top) and `footer` (bottom, for destructive actions). |
 | `src/components/Ambient.tsx` | Blurred backdrop; writes the poster colour to the `--amb` CSS variable. |
 | `src/components/Panels.tsx` | Import, Add show and Settings panels. |
-| `src/components/Sheet.tsx` | Accessible modal sheet. |
+| `src/components/Sheet.tsx` | Accessible modal sheet, rendered in a portal; the app root is `inert` while it's open and Tab cycles inside it. |
 | `src/lib/csv.ts` | Parses IMDb CSV exports into `Show`s. |
 | `src/lib/filters.ts` | `Filters`, `NO_FILTERS`, `pass()` and `bucket()`: plain logic, so `npm test` can cover it. |
 | `src/lib/enrich.ts` | TMDB client, TVmaze fallback, `stripTags`, concurrency `pool`. |
 | `src/lib/library.ts` | `mergeLibrary()`: imports add to the library instead of replacing it. |
+| `src/lib/shape.ts` | `validShape(key, value)`: top-level shape of each saved key, checked by the server before storing and by the browser before using. |
 | `src/lib/score.ts` | `recommend()` scores TMDB candidates by genre affinity and source-show weight; `reasonText()` explains a pick. |
 | `src/lib/seasons.ts` | New-season logic: `seasonInfo()` reads a TMDB `/tv/{id}` response, `due()` picks shows to re-check, `newSeasons()` applies the ±14-day window. |
 | `src/lib/store.ts` | `useLocal` IndexedDB hook (moves old localStorage values over once) and `KEYS`. |
 | `src/services/aiRecommender.ts` | AI provider presets and `rerank()`. Add a provider by adding a preset. |
-| `functions/_middleware.ts` | Passphrase gate (`SITE_PASSPHRASE`) for every route on the deployed site. |
+| `functions/_middleware.ts` | Passphrase gate (`SITE_PASSPHRASE`) for every route: signed cookie that expires server-side after 30 days, 10 wrong tries per IP per 15 min (counted in `STORE` as `fail:<ip>`), anti-framing headers on Function responses. |
 | `functions/api/tmdb/[[path]].ts` | Pages Function proxying TMDB with `TMDB_READ_TOKEN`. |
 | `functions/api/store/[key].ts` | GET/PUT for the synced keys in the `STORE` KV namespace. Returns 503 when `STORE` isn't bound. |
 | `functions/api/ai.ts` | Pages Function for Workers AI. |
 | `functions/api/gemini.ts` | Pages Function proxying Gemini with `GEMINI_API_KEY`. |
 | `wrangler.example.toml` | Cloudflare config template. Copy to `wrangler.toml` (gitignored) with your own KV id. |
+| `test/server.test.ts` | Tests for the session cookie and `validShape`. |
 | `scripts/ingest.ts` | Builds `public/library.json` from `data/*.csv`. |
 
 ## Data flow
@@ -36,7 +38,7 @@ WatchCue is a static Vite + React 19 + TypeScript app with Tailwind v4 and `moti
 2. **Filtering**: `pass(show, filters, skip?)` decides visibility. Each control calls it with its own key skipped, so its counts show what selecting that option would give.
 3. **Recommendations**: `recommend(shows, exclude)` returns `Rec[]` sorted by `score`, excluding dismissed and saved shows. An optional AI re-rank reorders them.
 4. **Deck**: `ForYouDeck` latches a batch of 10 ids. Saves and skips shrink the batch; "Deal 10 more" takes the next 10. Match % = `score / topScore * 98`, clamped to 55–98.
-5. **New seasons**: once a day per show, `App` calls TMDB `/tv/{id}` (4 at a time) for shows that are running or ended within the past year, and stores every dated season 2+ in `wc:seasons`. A tab left open re-checks when it becomes visible again. For each show, the earliest season premiering within ±14 days that you haven't marked appears in the New seasons tab, sorted by air date, with the first streaming service in your country. Marking it watched or skipped (button at the top of its detail sheet) stores `tmdbId:season`, so the next season shows again. If your previous visit (`wc:visits`) was more than 14 days ago, the past window stretches back to it (max 365 days) and those seasons are grouped under *While you were away* for the rest of that day. Settings → *Re-match shows missing TMDB data* looks up TMDB ids for shows imported via TVmaze.
+5. **New seasons**: once a day per show, `App` calls TMDB `/tv/{id}` (4 at a time) for shows that are running or ended within the past year, and stores every dated season 2+ in `wc:seasons`. A tab left open re-checks when it becomes visible again. For each show, the earliest season premiering within ±14 days that you haven't marked appears in the New seasons tab, sorted by air date, with the first streaming service in your country (only if `providersRegion` matches; older shows fall back to the library's region). Marking it watched or skipped (button at the top of its detail sheet) stores `tmdbId:season`, so the next season shows again. If your previous visit (`wc:visits`) was more than 14 days ago, the past window stretches back to it (max 365 days) and those seasons are grouped under *While you were away* for the rest of that day. Settings → *Re-match shows missing TMDB data* looks up TMDB ids for shows imported via TVmaze.
 6. **Ambient colour**: the focused show's image goes to `Ambient`, which samples its colour into `--amb`. Use it through the `amb-bg`, `amb-text` and `cue-glow` utilities in `src/index.css`.
 
 ## Production build

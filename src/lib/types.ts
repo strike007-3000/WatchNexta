@@ -34,6 +34,7 @@ export interface Show {
   backdrop?: string
   network?: string
   providers?: Provider[]
+  providersRegion?: string // country `providers` was fetched for
   trailer?: string // YouTube key
   recs?: Candidate[]
 }

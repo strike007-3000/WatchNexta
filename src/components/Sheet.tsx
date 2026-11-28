@@ -1,5 +1,6 @@
 import { AnimatePresence, motion, useDragControls } from 'motion/react'
 import { useEffect, useRef, useState, type ReactNode } from 'react'
+import { createPortal } from 'react-dom'
 
 export const useDesktop = () => {
   const q = '(min-width: 768px)'
@@ -19,14 +20,25 @@ export function Sheet({ open, onClose, label, children, wide }: { open: boolean;
     if (!open) return
     back.current = document.activeElement
     ref.current?.focus()
-    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && onClose()
+    // The page behind is inert (not focusable, hidden from screen readers); Tab cycles inside the sheet.
+    const root = document.getElementById('root')
+    if (root) root.inert = true
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') onClose()
+      if (e.key !== 'Tab' || !ref.current) return
+      const f = [...ref.current.querySelectorAll<HTMLElement>('a[href],button:not([disabled]),input,select,textarea,iframe,[tabindex]:not([tabindex="-1"])')]
+      if (!f.length) return
+      const [first, last] = [f[0], f.at(-1)!]
+      if (e.shiftKey && (document.activeElement === first || document.activeElement === ref.current)) { e.preventDefault(); last.focus() }
+      else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus() }
+    }
     document.addEventListener('keydown', onKey)
     document.body.style.overflow = 'hidden'
-    return () => { document.removeEventListener('keydown', onKey); document.body.style.overflow = ''; (back.current as HTMLElement | null)?.focus?.() }
+    return () => { if (root) root.inert = false; document.removeEventListener('keydown', onKey); document.body.style.overflow = ''; (back.current as HTMLElement | null)?.focus?.() }
   }, [open, onClose])
 
   const from = desktop ? { x: '100%' } : { y: '100%' }
-  return (
+  return createPortal(
     <AnimatePresence>
       {open && (
         <div className="fixed inset-0 z-50">
@@ -65,6 +77,7 @@ export function Sheet({ open, onClose, label, children, wide }: { open: boolean;
           </motion.div>
         </div>
       )}
-    </AnimatePresence>
+    </AnimatePresence>,
+    document.body,
   )
 }

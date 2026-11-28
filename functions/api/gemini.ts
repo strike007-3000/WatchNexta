@@ -7,6 +7,7 @@ const FALLBACK = 'gemini-3.5-flash-lite'
 
 export const onRequestPost: PagesFunction<Env> = async ({ request, env }) => {
   if (!env.GEMINI_API_KEY) return Response.json({ error: 'GEMINI_API_KEY not set' }, { status: 503 })
+  if (Number(request.headers.get('content-length')) > 50_000) return Response.json({ error: 'Too large' }, { status: 413 })
   const body = await request.json<{ model?: string; messages: { role: string; content: string }[] }>().catch(() => null)
   const { model, messages } = body ?? {}
   if (!Array.isArray(messages) || JSON.stringify(messages).length > 40_000) return Response.json({ error: 'Bad request' }, { status: 400 })

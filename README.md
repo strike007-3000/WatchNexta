@@ -73,6 +73,8 @@ The production build hides key fields in Settings: TMDB goes through the proxy a
 npm test
 ```
 
+Covers recommendations, filters, CSV parsing, library merging, new-season logic, saved-value shapes and the session cookie. `npm run build` also type-checks `functions/`.
+
 ## Credits
 
 This product uses the TMDB API but is not endorsed or certified by TMDB. Show data also from [TVmaze](https://www.tvmaze.com) (CC BY-SA). Not affiliated with IMDb.

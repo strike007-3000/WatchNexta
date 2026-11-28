@@ -6,9 +6,10 @@ import { ForYouDeck } from './components/ForYouDeck'
 import { AddShow, ImportPanel, SettingsPanel, type Settings } from './components/Panels'
 import { PosterGrid, type Tile } from './components/PosterGrid'
 import { Sheet } from './components/Sheet'
-import { NO_FILTERS, pass, TasteDNA, type Filters } from './components/TasteDNA'
+import { TasteDNA } from './components/TasteDNA'
+import { NO_FILTERS, pass, type Filters } from './lib/filters'
 import { enrichShow, pool, probeTmdb, tmdbClient, tmdbDetails } from './lib/enrich'
-import { due, newSeasons, nextVisits, seasonInfo, seasonLabel, today, type SeasonMap, type Visits } from './lib/seasons'
+import { due, newSeasons, nextVisits, providersIn, seasonInfo, seasonLabel, today, type SeasonMap, type Visits } from './lib/seasons'
 import { mergeLibrary } from './lib/library'
 import { recommend } from './lib/score'
 import { KEYS, useLocal } from './lib/store'
@@ -51,8 +52,8 @@ export default function App() {
 
   useEffect(() => {
     Promise.all([
-      fetch('/library.json').then(r => (r.ok ? r.json() : null)).catch(() => null).then(setSiteLib),
-      fetch('/api/tmdb/genre/tv/list').then(r => setHasProxy(r.ok)).catch(() => {}),
+      fetch('/library.json', { signal: AbortSignal.timeout(8000) }).then(r => (r.ok ? r.json() : null)).catch(() => null).then(setSiteLib),
+      fetch('/api/tmdb/genre/tv/list', { signal: AbortSignal.timeout(8000) }).then(r => setHasProxy(r.ok)).catch(() => {}),
     ]).finally(() => setLoading(false))
   }, [])
 
@@ -112,7 +113,7 @@ export default function App() {
   // Aired since your last visit: the catch-up for days the app was closed.
   const away = visits.prev ? fresh.filter(x => x.days < 0 && x.air >= visits.prev!) : []
   const now = fresh.filter(x => !away.includes(x))
-  const seasonTiles = (xs: typeof fresh): Tile[] => xs.map(x => ({ key: x.show.id, title: x.show.title, poster: x.show.poster, sub: seasonLabel(x) }))
+  const seasonTiles = (xs: typeof fresh): Tile[] => xs.map(x => ({ key: x.show.id, title: x.show.title, poster: x.show.poster, sub: seasonLabel(x, providersIn(x.show, region, lib?.region)?.[0]?.name) }))
 
   const byId = useMemo(() => new Map(shows.map(s => [s.id, s])), [shows])
   const focused = tab === 'foryou' ? recs[0] : tab === 'upnext' ? upNext.find(u => String(u.tmdbId) === focus) ?? upNext[0] : byId.get(focus ?? '') ?? visible[0]
@@ -121,7 +122,7 @@ export default function App() {
   // Keyboard: "/" adds a show; ←/→ step through the library while a show is open.
   useEffect(() => {
     const k = (e: KeyboardEvent) => {
-      if ((e.target as HTMLElement).closest('input,textarea,select')) return
+      if ((e.target as HTMLElement).closest?.('input,textarea,select')) return
       if (e.key === '/' && !open && lib) { e.preventDefault(); setOpen({ kind: 'add' }) }
       if (open?.kind === 'show' && (e.key === 'ArrowRight' || e.key === 'ArrowLeft')) {
         const i = visible.findIndex(s => s.id === open.id), n = visible[i + (e.key === 'ArrowRight' ? 1 : -1)]
@@ -155,8 +156,8 @@ export default function App() {
   const upTiles: Tile[] = upNext.map(r => ({ key: String(r.tmdbId), title: r.title, year: r.year, poster: r.poster, rating: r.rating }))
   const openShow = open?.kind === 'show' ? byId.get(open.id) : undefined
   const openNew = fresh.find(x => x.show.id === openShow?.id)
-  // Saved providers belong to the import-time country; drop them so Detail refetches for the current one.
-  const openShowHere = useMemo(() => openShow && region !== lib?.region ? { ...openShow, providers: undefined } : openShow, [openShow, region, lib?.region])
+  // Saved providers may be for another country; tag them so Detail refetches for this one.
+  const openShowHere = useMemo(() => openShow && { ...openShow, providers: providersIn(openShow, region, lib?.region), providersRegion: providersIn(openShow, region, lib?.region) ? region : undefined }, [openShow, region, lib?.region])
 
   const tabs: [Tab, string, number?][] = [['library', 'Library', shows.length], ['seasons', 'New', fresh.length], ['foryou', 'For you'], ['upnext', 'Up next', upNext.length]]
   const icon = (d: string) => <svg width="18" height="18" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d={d} /></svg>
