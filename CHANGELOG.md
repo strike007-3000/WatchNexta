@@ -4,6 +4,9 @@ All notable changes to WatchNexta. Newest first.
 
 ## 2026-11-28
 
+### Removed
+- `CLAUDE.md` is no longer tracked (now in `.gitignore`); it stays as a local file.
+
 ### Security
 - Profile cookies are signed with a new `PROFILE_SECRET` instead of the site passphrase, so knowing the passphrase no longer lets someone open another profile without its PIN. Set `PROFILE_SECRET` in Infisical; everyone re-enters their PIN once.
 - The app stays locked behind a retry screen when the profile service times out or KV fails, instead of opening single-user with the owner's cached library. Corrupt or unreadable `profiles` data now fails closed.
