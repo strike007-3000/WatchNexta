@@ -13,3 +13,4 @@ public/library.json
 *.tsbuildinfo
 wrangler.toml
 graphify-out/
+CLAUDE.md
