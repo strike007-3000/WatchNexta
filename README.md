@@ -73,7 +73,7 @@ This writes `public/library.json`, which the app loads on start in local dev. `n
 5. **Fail closed**: in the Cloudflare dashboard, *Workers & Pages → watchcue → Settings → Functions*, set the request limit behaviour to **Fail closed**, so the site stops instead of serving files without the passphrase when the free Functions quota runs out.
 6. **Deploy**: `npm run deploy` (uses the wrangler version pinned in `package.json`).
 
-Everything is gated by `functions/_middleware.ts`: visitors must enter `SITE_PASSPHRASE` once (30-day cookie). If the secret isn't set the site returns 503, so it never opens by accident. `functions/api/tmdb` proxies TMDB with your token `functions/api/ai.ts` serves Workers AI, and `functions/api/gemini.ts` proxies Gemini with the optional `GEMINI_API_KEY` secret (set it like the others, then pick "Google Gemini (hosted key)" in Settings; only the owner profile can use it). `functions/api/profiles` handles profiles and PINs.
+Everything is gated by `functions/_middleware.ts`: visitors must enter `SITE_PASSPHRASE` once (30-day cookie). If the secret isn't set the site returns 503, so it never opens by accident. `functions/api/tmdb` proxies TMDB with your token, `functions/api/ai.ts` serves Workers AI, and `functions/api/gemini.ts` proxies Gemini with the optional `GEMINI_API_KEY` secret (set it like the others, then pick "Google Gemini (hosted key)" in Settings; only the owner profile can use it). `functions/api/profiles` handles profiles and PINs.
 
 **Profiles:** with `STORE` bound, the first visit after this update asks you to create your profile (name, avatar, PIN). It keeps your existing library. Add family members from your avatar menu → Add profile. A forgotten PIN can't be recovered in the app: delete that profile's entry from the `profiles` key in the KV dashboard and add it again (their data stays under `p:<id>:…`).
 
@@ -95,6 +95,6 @@ Covers recommendations, filters, CSV parsing, library merging, new-season logic,
 
 ## Credits
 
-This product uses the TMDB API but is not endorsed or certified by TMDB. Show data also from [TVmaze](https://www.tvmaze.com) (CC BY-SA). Not affiliated with IMDb.
+This product uses the TMDB API but is not endorsed or certified by TMDB. Streaming availability from [JustWatch](https://www.justwatch.com), via TMDB. Show data also from [TVmaze](https://www.tvmaze.com) (CC BY-SA). Not affiliated with IMDb.
 
 MIT licensed.
