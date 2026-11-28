@@ -28,7 +28,7 @@ export function TasteDNA({ shows, f, set, shown }: { shows: Show[]; f: Filters; 
   const di = (d: number) => { const i = decades.findIndex(x => x >= d); return i < 0 ? decades.length - 1 : i }
   const setDec = (a: number, b: number) => set({ ...f, decades: a === decades[0] && b === decades.at(-1) ? null : [a, b] })
   const active = f.ratings.length || f.genres.length || f.decades || f.q
-  const [open, setOpen] = useState(() => matchMedia('(min-width: 768px)').matches) // open on desktop, where there's room
+  const [open, setOpen] = useState(() => matchMedia('(min-width: 768px) and (min-height: 900px)').matches) // open only where posters still show below it
   const reduce = useReducedMotion()
   const bodyId = useId()
   const rs = [...f.ratings].sort((a, b) => a - b)

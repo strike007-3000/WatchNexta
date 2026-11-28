@@ -5,6 +5,14 @@ All notable changes to WatchNexta. Newest first.
 ## 2026-11-28
 
 ### Changed
+- Sheets are native modal dialogs: the browser handles focus, Esc and the back gesture, and the page no longer jumps sideways when one opens.
+- Every sheet is in the URL now: picks (`#/foryou/~rec:<id>`), Settings, Import, Add a show and Manage profiles reopen on refresh and close on Back.
+- The profile menu stays anchored under the avatar (CSS anchor positioning, with a script fallback that also follows resizes); clicking it no longer pulls focus into the menu, keyboard opening still does.
+- Loved it / Dropped use drawn thumb icons instead of emoji.
+- Filters start open only on desktop screens tall enough to still show posters below them.
+- The undo toast stays while hovered or focused and otherwise lasts 8 s.
+- The loading indicator waits 300 ms, so fast loads don't flash it.
+- A show sheet says when its full details (trailer, status, seasons) failed to load and offers *Try again*.
 - The tab and any open library show are in the URL (`#/library/<id>`), so refresh, Back and links work; Back closes an open sheet.
 - Streaming country is a list of countries instead of a two-letter text box.
 - Filters start open on desktop; the duplicate *Reset all* link is gone (the × clears all).

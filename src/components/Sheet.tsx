@@ -2,6 +2,10 @@ import { AnimatePresence, motion, useDragControls } from 'motion/react'
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 
+// The last opener outside any sheet: a sheet opened from inside another (More like this) returns focus here,
+// because the element it was opened from leaves with the old sheet.
+let lastOpener: Element | null = null
+
 const useDesktop = () => {
   const q = '(min-width: 768px)'
   const [m, setM] = useState(() => matchMedia(q).matches)
@@ -9,46 +13,36 @@ const useDesktop = () => {
   return m
 }
 
-/** Bottom drawer on phones (drag the handle down to close), slide-over panel on desktop. */
+/**
+ * Bottom drawer on phones (drag the handle down to close), slide-over panel on desktop.
+ * A native modal <dialog>: the browser makes the page inert, keeps focus inside and handles Esc / the back gesture.
+ */
 export function Sheet({ open, onClose, label, children, wide }: { open: boolean; onClose: () => void; label: string; children: ReactNode; wide?: boolean }) {
   const desktop = useDesktop()
   const drag = useDragControls()
-  const ref = useRef<HTMLDivElement>(null)
   const back = useRef<Element | null>(null)
 
-  useEffect(() => {
-    if (!open) return
-    back.current = document.activeElement
-    ref.current?.focus()
-    // The page behind is inert (not focusable, hidden from screen readers); Tab cycles inside the sheet.
-    const root = document.getElementById('root')
-    if (root) root.inert = true
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') onClose()
-      if (e.key !== 'Tab' || !ref.current) return
-      const f = [...ref.current.querySelectorAll<HTMLElement>('a[href],button:not([disabled]),input,select,textarea,iframe,[tabindex]:not([tabindex="-1"])')]
-      if (!f.length) return
-      const [first, last] = [f[0], f.at(-1)!]
-      if (e.shiftKey && (document.activeElement === first || document.activeElement === ref.current)) { e.preventDefault(); last.focus() }
-      else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus() }
-    }
-    document.addEventListener('keydown', onKey)
-    document.body.style.overflow = 'hidden'
-    return () => { if (root) root.inert = false; document.removeEventListener('keydown', onKey); document.body.style.overflow = ''; (back.current as HTMLElement | null)?.focus?.() }
-  }, [open, onClose])
+  // The dialog is removed rather than close()d (so the exit animation can run), which skips the browser's own focus return.
+  const restore = () => { const el = back.current as HTMLElement | null; back.current = null; if (el?.isConnected) el.focus() }
 
   const from = desktop ? { x: '100%' } : { y: '100%' }
   return createPortal(
-    <AnimatePresence>
+    <AnimatePresence onExitComplete={restore}>
       {open && (
-        <div className="fixed inset-0 z-50">
+        <dialog
+          ref={d => {
+            if (!d || d.open) return
+            const a = document.activeElement
+            back.current = lastOpener = a?.closest('dialog') ? lastOpener : a
+            d.showModal()
+          }}
+          aria-label={label}
+          // Esc and the back gesture ask to close; the app closes it so the exit animation plays.
+          onCancel={e => { e.preventDefault(); onClose() }}
+          className="fixed inset-0 m-0 h-dvh max-h-none w-full max-w-none overflow-hidden overscroll-contain border-0 bg-transparent p-0 text-paper outline-none backdrop:bg-transparent"
+        >
           <motion.div className="absolute inset-0 bg-ink/60 backdrop-blur-sm" onClick={onClose} initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} />
           <motion.div
-            ref={ref}
-            role="dialog"
-            aria-modal="true"
-            aria-label={label}
-            tabIndex={-1}
             initial={from}
             animate={{ x: 0, y: 0 }}
             exit={from}
@@ -61,8 +55,8 @@ export function Sheet({ open, onClose, label, children, wide }: { open: boolean;
             onDragEnd={(_, i) => { if (i.offset.y > 120 || i.velocity.y > 600) onClose() }}
             className={
               desktop
-                ? `absolute inset-y-0 right-0 flex w-full ${wide ? 'max-w-2xl' : 'max-w-lg'} flex-col overflow-hidden border-l border-line bg-ink-2/95 shadow-2xl backdrop-blur-xl outline-none`
-                : 'absolute inset-x-0 bottom-0 flex max-h-[92dvh] flex-col overflow-hidden rounded-t-[28px] border-t border-line bg-ink-2/95 shadow-2xl backdrop-blur-xl outline-none'
+                ? `absolute inset-y-0 right-0 flex w-full ${wide ? 'max-w-2xl' : 'max-w-lg'} flex-col overflow-hidden border-l border-line bg-ink-2/95 shadow-2xl backdrop-blur-xl`
+                : 'absolute inset-x-0 bottom-0 flex max-h-[92dvh] flex-col overflow-hidden rounded-t-[28px] border-t border-line bg-ink-2/95 shadow-2xl backdrop-blur-xl'
             }
           >
             {!desktop && (
@@ -75,7 +69,7 @@ export function Sheet({ open, onClose, label, children, wide }: { open: boolean;
             </button>
             <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain pb-[env(safe-area-inset-bottom)]">{children}</div>
           </motion.div>
-        </div>
+        </dialog>
       )}
     </AnimatePresence>,
     document.body,

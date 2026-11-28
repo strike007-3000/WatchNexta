@@ -18,7 +18,9 @@ import type { Candidate, Library, Provider, Rec, RecInfo, Show } from './lib/typ
 import { rerank } from './services/aiRecommender'
 
 type Tab = 'library' | 'seasons' | 'foryou' | 'upnext'
-type Open = { kind: 'show'; id: string } | { kind: 'rec'; rec: Rec; from: 'deck' | 'upnext' } | { kind: 'import' | 'add' | 'settings' | 'addProfile' } | null
+type Panel = 'import' | 'add' | 'settings' | 'addProfile'
+// recId: a pick opened from a link, resolved against Up next / the deck once they've loaded.
+type Open = { kind: 'show'; id: string } | { kind: 'rec'; rec: Rec; from: 'deck' | 'upnext' } | { kind: 'recId'; id: number } | { kind: Panel } | null
 
 const recToShow = (r: Rec): Show => ({ id: `tmdb:${r.tmdbId}`, tmdbId: r.tmdbId, title: r.title, kind: 'series', year: r.year, genres: r.genres, tmdbRating: r.rating, overview: r.overview, poster: r.poster, backdrop: r.backdrop })
 const SORTS = { rating: 'Top rated', year: 'Newest', title: 'A–Z' } as const
@@ -26,26 +28,45 @@ const score = (s: Show) => s.yourRating ?? s.imdbRating ?? s.tmdbRating ?? 0
 const MOODS = ['Short & finished', 'Light & funny', 'Dark thriller', 'Hidden gem']
 const WEEK = 7 * 864e5
 const TABS: Tab[] = ['library', 'seasons', 'foryou', 'upnext']
-/** `#/<tab>` or `#/<tab>/<show id>`; the URL carries the tab and an open library show, so refresh and Back work. */
-const readHash = () => {
-  const [t, id] = location.hash.replace(/^#\/?/, '').split('/')
-  return { tab: TABS.includes(t as Tab) ? (t as Tab) : 'library', id: id ? decodeURIComponent(id) : undefined }
+const PANELS: Panel[] = ['import', 'add', 'settings', 'addProfile']
+/**
+ * `#/<tab>` plus the open sheet, so refresh, links and Back work: `/<show id>` for a library show,
+ * `/~rec:<tmdb id>` for a pick, `/~settings` (or ~import, ~add, ~addProfile) for a panel.
+ */
+const readHash = (): { tab: Tab; open: Open } => {
+  const [t, raw] = location.hash.replace(/^#\/?/, '').split('/')
+  const seg = raw ? decodeURIComponent(raw) : ''
+  const open: Open = !seg ? null
+    : seg.startsWith('~rec:') ? (+seg.slice(5) > 0 ? { kind: 'recId', id: +seg.slice(5) } : null)
+    : seg.startsWith('~') ? (PANELS.includes(seg.slice(1) as Panel) ? { kind: seg.slice(1) as Panel } : null)
+    : { kind: 'show', id: seg }
+  return { tab: TABS.includes(t as Tab) ? (t as Tab) : 'library', open }
 }
+const hashOf = (tab: Tab, open: Open) => `#/${tab}${!open ? '' : open.kind === 'show' ? `/${encodeURIComponent(open.id)}` : open.kind === 'rec' ? `/~rec:${open.rec.tmdbId}` : open.kind === 'recId' ? `/~rec:${open.id}` : `/~${open.kind}`}`
 
 export default function App({ me }: { me: PublicProfile | null }) {
   const menuRef = useRef<HTMLDivElement>(null)
   const menuBtn = useRef<HTMLButtonElement>(null)
-  // Place the profile menu under its button and focus the first item when it opens.
+  // CSS anchors the profile menu to its button (index.css); this places it where anchor positioning is missing.
+  // Only a keyboard open moves focus into the menu; a click leaves it on the button (arrow keys still enter).
+  const byPointer = useRef(false)
   useEffect(() => {
     const m = menuRef.current
     if (!m) return
-    const f = (e: Event) => {
-      if ((e as ToggleEvent).newState !== 'open' || !menuBtn.current) return
+    const anchored = CSS.supports('position-area: block-end')
+    const place = () => {
+      if (anchored || !menuBtn.current) return
       const r = menuBtn.current.getBoundingClientRect()
       m.style.top = `${r.bottom + 8}px`; m.style.right = `${document.documentElement.clientWidth - r.right}px`
-      m.querySelector<HTMLElement>('[role=menuitem]')?.focus()
     }
-    m.addEventListener('toggle', f); return () => m.removeEventListener('toggle', f)
+    const f = (e: Event) => {
+      if ((e as ToggleEvent).newState !== 'open') { byPointer.current = false; removeEventListener('resize', place); return }
+      place(); addEventListener('resize', place)
+      if (!byPointer.current) m.querySelector<HTMLElement>('[role=menuitem]')?.focus()
+      byPointer.current = false
+    }
+    m.addEventListener('toggle', f)
+    return () => { m.removeEventListener('toggle', f); removeEventListener('resize', place) }
   }, [me])
   const [added, setAdded] = useState('')
   const [settings, setSettings, settingsReady] = useLocal<Settings>(KEYS.settings, { region: '', ai: { preset: '' } })
@@ -64,7 +85,7 @@ export default function App({ me }: { me: PublicProfile | null }) {
     return () => { clearInterval(t); document.removeEventListener('visibilitychange', tick) }
   }, [])
   useEffect(() => { if (visitsReady) setVisits(v => nextVisits(v, today())) }, [visitsReady, wake, day]) // day: a tab open past midnight starts a new visit // eslint-disable-line react-hooks/exhaustive-deps
-  const [upNext, setUpNext] = useLocal<Rec[]>(KEYS.upNext, [])
+  const [upNext, setUpNext, upReady] = useLocal<Rec[]>(KEYS.upNext, [])
   const [dismissed, setDismissed] = useLocal<number[]>(KEYS.dismissed, [])
   const [recInfo, setRecInfo, infoReady] = useLocal<Record<number, RecInfo>>(KEYS.recInfo, {})
   const [onMine, setOnMine] = useState(false)
@@ -72,13 +93,13 @@ export default function App({ me }: { me: PublicProfile | null }) {
   const [loading, setLoading] = useState(true)
   const [hasProxy, setHasProxy] = useState(false)
   const [tab, setTab] = useState<Tab>(() => readHash().tab)
-  const [open, setOpen] = useState<Open>(() => { const id = readHash().id; return id ? { kind: 'show', id } : null })
+  const [open, setOpen] = useState<Open>(() => readHash().open)
   // History: a tab switch is a step, an open sheet is a step (so Back closes it), switching sheets replaces it.
   const prevNav = useRef<{ tab: Tab; open: Open }>({ tab, open: null })
   const after = useRef<string | undefined>(undefined) // URL to land on once a history.back() for a closed sheet settles
   useEffect(() => {
     const p = prevNav.current; prevNav.current = { tab, open }
-    const url = `#/${tab}${open?.kind === 'show' ? `/${encodeURIComponent(open.id)}` : ''}`
+    const url = hashOf(tab, open)
     if (!location.hash.startsWith('#/')) history.replaceState(null, '', `#/${tab}`) // first load with no hash
     else if (open && !p.open && !history.state?.sheet && location.hash !== `#/${tab}`) history.replaceState(null, '', `#/${tab}`) // a base entry under a linked sheet, so Back closes it
     if (location.hash === url && !!history.state?.sheet === !!open) return // already there (Back/Forward)
@@ -90,7 +111,7 @@ export default function App({ me }: { me: PublicProfile | null }) {
   useEffect(() => {
     const f = () => {
       if (after.current !== undefined) { const u = after.current; after.current = undefined; if (u !== location.hash) history.replaceState(null, '', u); return }
-      const h = readHash(); setTab(h.tab); setOpen(h.id ? { kind: 'show', id: h.id } : null)
+      const h = readHash(); setTab(h.tab); setOpen(h.open)
     }
     addEventListener('popstate', f); return () => removeEventListener('popstate', f)
   }, [])
@@ -103,7 +124,10 @@ export default function App({ me }: { me: PublicProfile | null }) {
   // One undo toast for removals: library, Up next, and skipped seasons.
   const [toast, setToast] = useState<{ text: string; undo: () => void; at: number } | null>(null)
   const notify = (text: string, undo: () => void) => setToast({ text, undo, at: Date.now() })
-  useEffect(() => { if (!toast) return; const t = setTimeout(() => setToast(null), 6000); return () => clearTimeout(t) }, [toast])
+  // Stays while hovered or focused, so there's time to reach Undo by keyboard (WCAG 2.2.1).
+  const [hold, setHold] = useState(false)
+  useEffect(() => { if (!toast || hold) return; const t = setTimeout(() => setToast(null), 8000); return () => clearTimeout(t) }, [toast, hold])
+  useEffect(() => { if (!toast) setHold(false) }, [toast])
   const [aiState, setAiState] = useState<{ busy?: boolean; err?: string }>({})
 
   useEffect(() => {
@@ -197,6 +221,8 @@ export default function App({ me }: { me: PublicProfile | null }) {
   const byId = useMemo(() => new Map(shows.map(s => [s.id, s])), [shows])
   // A linked show that isn't in this library (another profile's link, or removed): drop it once the library has loaded.
   useEffect(() => { if (!loading && libReady && open?.kind === 'show' && !byId.has(open.id)) setOpen(null) }, [loading, libReady, open, byId])
+  // Managing profiles is the owner's; a link can't open it for anyone else.
+  useEffect(() => { if (open?.kind === 'addProfile' && !me?.owner) setOpen(null) }, [open, me])
   const focused = tab === 'foryou' ? recs[0] : tab === 'upnext' ? upNext.find(u => String(u.tmdbId) === focus) ?? upNext[0] : byId.get(focus ?? '') ?? visible[0]
   const onFocus = useCallback((k: string) => setFocus(k), [])
 
@@ -237,6 +263,12 @@ export default function App({ me }: { me: PublicProfile | null }) {
   const libTiles: Tile[] = visible.map(s => ({ key: s.id, title: s.title, year: s.year, poster: s.poster, rating: s.imdbRating ?? s.tmdbRating, mine: s.yourRating, badge: s.kind === 'mini' ? 'Mini' : s.kind === 'special' ? 'Special' : undefined }))
   const upTiles: Tile[] = upNext.filter(r => !mineOn || maybeOnSvc(infoHere(r.tmdbId)?.p)).map(r => ({ key: String(r.tmdbId), title: r.title, year: r.year, poster: r.poster, rating: r.rating, sub: [infoHere(r.tmdbId)?.p.find(p => mine.has(p.name))?.name, infoHere(r.tmdbId)?.st === 'Canceled' && 'Canceled'].filter(Boolean).join(' · ') || undefined }))
   const openShow = open?.kind === 'show' ? byId.get(open.id) : undefined
+  const openRec = open?.kind === 'rec' ? open : open?.kind === 'recId' ? (() => {
+    const u = upNext.find(x => x.tmdbId === open.id); if (u) return { rec: u, from: 'upnext' as const }
+    const r = allRecs.find(x => x.tmdbId === open.id); return r && { rec: r, from: 'deck' as const }
+  })() : undefined
+  // A linked pick that's no longer in Up next or the deck: drop it once the library and Up next have loaded.
+  useEffect(() => { if (open?.kind === 'recId' && !loading && libReady && upReady && !openRec) setOpen(null) }, [open, openRec, loading, libReady, upReady])
   const openNew = [...fresh, ...later].find(x => x.show.id === openShow?.id) // Coming later cards get Skip too
   // Saved providers may be for another country; tag them so Detail refetches for this one.
   const ownedIds = useMemo(() => new Set([...shows.map(s => s.tmdbId), ...dismissed]), [shows, dismissed])
@@ -249,6 +281,8 @@ export default function App({ me }: { me: PublicProfile | null }) {
   const openShowHere = useMemo(() => openShow && { ...openShow, providers: providersIn(openShow, region, lib?.region), providersRegion: providersIn(openShow, region, lib?.region) ? region : undefined }, [openShow, region, lib?.region])
 
   const tabs: [Tab, string, number?][] = [['library', 'Library', shows.length], ['seasons', 'New', fresh.length], ['foryou', 'For you'], ['upnext', 'Up next', upNext.length]]
+  // Thumb outline; flipped for thumbs-down.
+  const thumb = (down?: boolean) => <svg aria-hidden width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={down ? 'rotate-180' : undefined}><path d="M7 10v12M15 5.88 14 10h5.83a2 2 0 0 1 1.92 2.56l-2.33 8A2 2 0 0 1 17.5 22H4a2 2 0 0 1-2-2v-8a2 2 0 0 1 2-2h2.76a2 2 0 0 0 1.79-1.11L12 2a3.13 3.13 0 0 1 3 3.88Z" /></svg>
   const icon = (d: string) => <svg width="18" height="18" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d={d} /></svg>
 
   return (
@@ -276,7 +310,9 @@ export default function App({ me }: { me: PublicProfile | null }) {
             {lib && <button onClick={() => setOpen({ kind: 'import' })} aria-label="Import" className="flex min-h-11 min-w-11 justify-center items-center gap-2 rounded-full px-3 text-sm text-paper/80 hover:bg-paper/10 hover:text-paper">{icon('M10 3v10m0 0l-4-4m4 4l4-4M4 16h12')}<span className="hidden sm:inline">Import</span></button>}
             {me ? (
               <div className="relative">
-                <button ref={menuBtn} popoverTarget="profile-menu" aria-haspopup="menu" className="flex min-h-11 items-center gap-2 rounded-full py-1 pl-1 pr-3 text-sm text-paper/85 hover:bg-paper/10 hover:text-paper">
+                <button ref={menuBtn} popoverTarget="profile-menu" aria-haspopup="menu" onPointerDown={() => { byPointer.current = true }}
+                  onKeyDown={e => { if (e.key === 'ArrowDown' && menuRef.current?.matches(':popover-open')) { e.preventDefault(); menuRef.current.querySelector<HTMLElement>('[role=menuitem]')?.focus() } }}
+                  style={{ anchorName: '--profile' } as React.CSSProperties} className="flex min-h-11 items-center gap-2 rounded-full py-1 pl-1 pr-3 text-sm text-paper/85 hover:bg-paper/10 hover:text-paper">
                   <Avatar seed={me.avatar} size={34} /><span className="hidden max-w-[8rem] truncate sm:inline">{me.name}</span>
                 </button>
                 {/* Popover: top layer, light dismiss and Escape built in, focus goes back to the avatar button on close. */}
@@ -407,10 +443,10 @@ export default function App({ me }: { me: PublicProfile | null }) {
             <span className="text-sm text-dim">Removes it from New seasons until S{openNew.n + 1}.</span>
           </div>}
           <div className="flex flex-wrap items-center gap-2" role="group" aria-label="How did you feel about it?">
-            <button onClick={() => vote(1)} aria-pressed={openShow?.vote === 1} className={`min-h-11 rounded-full px-4 text-sm ring-1 transition ${openShow?.vote === 1 ? 'amb-bg font-medium text-ink ring-transparent' : 'ring-line text-paper/80 hover:text-paper'}`}>
-              <span aria-hidden>👍</span> Loved it</button>
-            <button onClick={() => vote(-1)} aria-pressed={openShow?.vote === -1} className={`min-h-11 rounded-full px-4 text-sm ring-1 transition ${openShow?.vote === -1 ? 'bg-cut font-medium text-ink ring-transparent' : 'ring-line text-paper/80 hover:text-cut'}`}>
-              <span aria-hidden>👎</span> Dropped / not for me</button>
+            <button onClick={() => vote(1)} aria-pressed={openShow?.vote === 1} className={`min-h-11 rounded-full px-4 text-sm ring-1 transition inline-flex items-center gap-2 ${openShow?.vote === 1 ? 'amb-bg font-medium text-ink ring-transparent' : 'ring-line text-paper/80 hover:text-paper'}`}>
+              {thumb()} Loved it</button>
+            <button onClick={() => vote(-1)} aria-pressed={openShow?.vote === -1} className={`min-h-11 rounded-full px-4 text-sm ring-1 transition inline-flex items-center gap-2 ${openShow?.vote === -1 ? 'bg-cut font-medium text-ink ring-transparent' : 'ring-line text-paper/80 hover:text-cut'}`}>
+              {thumb(true)} Dropped / not for me</button>
             <span className="text-xs text-dim">{openShow?.vote === 1 ? 'Counts double for your picks.' : openShow?.vote === -1 ? 'Pushes its picks down; no season alerts.' : ''}</span>
           </div>
         </div>} footer={<div className="flex flex-wrap gap-6">
@@ -418,15 +454,15 @@ export default function App({ me }: { me: PublicProfile | null }) {
         </div>} />}
       </Sheet>
 
-      <Sheet open={open?.kind === 'rec'} onClose={close} label={open?.kind === 'rec' ? open.rec.title : 'Show'} wide>
-        {open?.kind === 'rec' && <Detail services={settings.services} show={recToShow(open.rec)} tmdb={tmdb} region={region} why={open.from === 'deck' ? aiWhy[open.rec.tmdbId] : undefined} actions={
+      <Sheet open={!!openRec} onClose={close} label={openRec?.rec.title ?? 'Show'} wide>
+        {openRec && <Detail services={settings.services} show={recToShow(openRec.rec)} tmdb={tmdb} region={region} why={openRec.from === 'deck' ? aiWhy[openRec.rec.tmdbId] : undefined} actions={
           <div className="flex flex-wrap gap-3">
-            {open.from === 'deck' ? <>
-              <button onClick={() => { (deckActions.current?.keep ?? save)(open.rec); close() }} className="min-h-11 rounded-full amb-bg px-5 text-sm font-medium text-ink">Save to Up next</button>
-              <button onClick={() => { (deckActions.current?.skip ?? dismiss)(open.rec); close() }} className="min-h-11 rounded-full bg-paper/8 px-5 text-sm ring-1 ring-line hover:text-cut">Not for me</button>
+            {openRec.from === 'deck' ? <>
+              <button onClick={() => { (deckActions.current?.keep ?? save)(openRec.rec); close() }} className="min-h-11 rounded-full amb-bg px-5 text-sm font-medium text-ink">Save to Up next</button>
+              <button onClick={() => { (deckActions.current?.skip ?? dismiss)(openRec.rec); close() }} className="min-h-11 rounded-full bg-paper/8 px-5 text-sm ring-1 ring-line hover:text-cut">Not for me</button>
             </> : <>
-              <button onClick={() => { watched(open.rec); close() }} className="min-h-11 rounded-full amb-bg px-5 text-sm font-medium text-ink">Watched it: add to library</button>
-              <button onClick={() => { const r = open.rec, at = upNext.findIndex(x => x.tmdbId === r.tmdbId); setUpNext(u => u.filter(x => x.tmdbId !== r.tmdbId)); notify(`Removed ${r.title} from Up next`, () => setUpNext(u => (u.some(x => x.tmdbId === r.tmdbId) ? u : u.toSpliced(Math.max(0, at), 0, r)))); close() }} className="min-h-11 rounded-full bg-paper/8 px-5 text-sm ring-1 ring-line hover:text-cut">Remove from Up next</button>
+              <button onClick={() => { watched(openRec.rec); close() }} className="min-h-11 rounded-full amb-bg px-5 text-sm font-medium text-ink">Watched it: add to library</button>
+              <button onClick={() => { const r = openRec.rec, at = upNext.findIndex(x => x.tmdbId === r.tmdbId); setUpNext(u => u.filter(x => x.tmdbId !== r.tmdbId)); notify(`Removed ${r.title} from Up next`, () => setUpNext(u => (u.some(x => x.tmdbId === r.tmdbId) ? u : u.toSpliced(Math.max(0, at), 0, r)))); close() }} className="min-h-11 rounded-full bg-paper/8 px-5 text-sm ring-1 ring-line hover:text-cut">Remove from Up next</button>
             </>}
           </div>
         } />}
@@ -434,7 +470,7 @@ export default function App({ me }: { me: PublicProfile | null }) {
 
       <AnimatePresence>
         {toast && (
-          <motion.div key={toast.at} role="status" initial={{ opacity: 0, y: 16 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: 16 }}
+          <motion.div key={toast.at} role="status" onPointerEnter={() => setHold(true)} onPointerLeave={() => setHold(false)} onFocus={() => setHold(true)} onBlur={() => setHold(false)} initial={{ opacity: 0, y: 16 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: 16 }}
             className="fixed inset-x-3 bottom-24 z-50 mx-auto flex max-w-sm items-center gap-4 rounded-full bg-ink-2/95 py-2 pl-5 pr-2 text-sm shadow-2xl ring-1 ring-line backdrop-blur-xl md:bottom-8">
             <span className="min-w-0 flex-1 truncate">{toast.text}</span>
             <button onClick={() => { toast.undo(); setToast(null) }} className="min-h-10 rounded-full amb-bg px-4 font-medium text-ink">Undo</button>
