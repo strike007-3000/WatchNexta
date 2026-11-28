@@ -34,6 +34,7 @@ WatchNexta is a static Vite + React 19 + TypeScript app with Tailwind v4 and `mo
 | `wrangler.example.toml` | Cloudflare config template. Copy to `wrangler.toml` (gitignored) with your own KV id. |
 | `test/server.test.ts` | Tests for the session cookie and `validShape`. |
 | `scripts/ingest.ts` | Builds `public/library.json` from `data/*.csv`. |
+| `public/favicon.svg`, `public/logo.svg`, `public/logo-light.svg` | The mark (two play arrows, the front one amber) and the horizontal lockup for dark and light backgrounds; the wordmark is outlined Bricolage Grotesque 600, so it needs no font. The header draws the same mark inline in `App`, with the front arrow in the live accent (`fill-cue`). |
 
 ## Data flow
 

@@ -5,6 +5,7 @@ All notable changes to WatchNexta. Newest first.
 ## 2026-11-28
 
 ### Changed
+- New logo and favicon: two play arrows on a dark tile, the front one amber (*up next*). The header uses it in place of the pulsing dot, with the front arrow taking the focused show's accent. `public/logo.svg` and `public/logo-light.svg` are full lockups for dark and light backgrounds, and the README shows the right one for your theme.
 - Each view sets its own page title (e.g. *Settings · Library · WatchNexta*), and a *Skip to content* link appears on the first Tab.
 - The decade slider announces decades (*1990s*) instead of positions.
 - Clearer wording: the drop zone says it takes an IMDb CSV or a WatchNexta export; *dismissed picks* is now *Not for me picks* everywhere; AI, connection and profile errors say what failed and what to do; the live site no longer suggests adding a TMDB token it has no field for.

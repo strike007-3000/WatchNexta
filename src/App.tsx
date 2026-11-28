@@ -311,7 +311,12 @@ export default function App({ me }: { me: PublicProfile | null }) {
       <header className="sticky top-0 z-30 border-b border-line/50 bg-ink/40 backdrop-blur-xl">
         <div className="mx-auto flex h-16 max-w-[1400px] items-center gap-6 px-4 md:px-8">
           <a href="/" className="-mx-2 flex min-h-11 items-center gap-2.5 px-2" aria-label="WatchNexta home">
-            <span className="relative grid size-3 place-items-center"><span className="absolute size-3 animate-ping rounded-full amb-bg opacity-40 [animation-iteration-count:3] motion-reduce:hidden" /><span className="size-2.5 rounded-full amb-bg" /></span>
+            <svg aria-hidden width="28" height="28" viewBox="0 0 32 32" className="shrink-0">
+              {/* Same mark as favicon.svg; the front arrow takes the focused show's accent. */}
+              <rect x=".75" y=".75" width="30.5" height="30.5" rx="7.25" strokeWidth="1.5" className="fill-ink stroke-paper/15" />
+              <path d="M7 10 16.5 16 7 22Z" strokeWidth="2.4" strokeLinejoin="round" className="fill-paper/40 stroke-paper/40" />
+              <path d="M14 10 24.5 16 14 22Z" strokeWidth="2.4" strokeLinejoin="round" className="fill-cue stroke-cue transition-[fill,stroke] duration-700" />
+            </svg>
             <span className="display text-2xl" style={{ fontVariationSettings: '"wdth" 100, "opsz" 24' }}>WatchNexta</span>
           </a>
           {lib && (

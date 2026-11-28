@@ -1,1 +1,7 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32"><rect width="32" height="32" rx="8" fill="#0d1115"/><circle cx="16" cy="16" r="7" fill="#ffb23f"/><circle cx="16" cy="16" r="11" fill="none" stroke="#ffb23f" stroke-opacity=".35" stroke-width="2"/></svg>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32">
+  <!-- WatchNexta: two play arrows, the one in front is up next. -->
+  <rect width="32" height="32" rx="8" fill="#0d1115"/>
+  <rect x=".75" y=".75" width="30.5" height="30.5" rx="7.25" fill="none" stroke="#f3ece0" stroke-opacity=".16" stroke-width="1.5"/>
+  <path d="M7 10 16.5 16 7 22Z" fill="#f3ece0" fill-opacity=".38" stroke="#f3ece0" stroke-opacity=".38" stroke-width="2.4" stroke-linejoin="round"/>
+  <path d="M14 10 24.5 16 14 22Z" fill="#ffb23f" stroke="#ffb23f" stroke-width="2.4" stroke-linejoin="round"/>
+</svg>

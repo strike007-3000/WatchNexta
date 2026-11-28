@@ -1,3 +1,10 @@
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="public/logo.svg">
+    <img src="public/logo-light.svg" alt="WatchNexta" width="204" height="40">
+  </picture>
+</p>
+
 # WatchNexta
 
 Import your IMDb history, see your taste laid out, and swipe through series picked from the shows you already love.
