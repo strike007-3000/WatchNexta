@@ -1,3 +1,4 @@
+import { MotionConfig } from 'motion/react'
 import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
 import '@fontsource-variable/bricolage-grotesque/standard.css'
@@ -8,4 +9,4 @@ import './index.css'
 import App from './App'
 import { ProfileGate } from './components/Profiles'
 
-createRoot(document.getElementById('root')!).render(<StrictMode><ProfileGate>{me => <App me={me} />}</ProfileGate></StrictMode>)
+createRoot(document.getElementById('root')!).render(<StrictMode><MotionConfig reducedMotion="user"><ProfileGate>{me => <App me={me} />}</ProfileGate></MotionConfig></StrictMode>)

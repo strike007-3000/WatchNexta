@@ -6,7 +6,7 @@ const countryName = (c: string) => { try { return new Intl.DisplayNames(undefine
 
 const Bar = ({ label, value, accent }: { label: string; value?: number; accent?: boolean }) => (
   <div className="grid grid-cols-[5.5rem_1fr_2.5rem] items-center gap-3">
-    <span className="eyebrow !text-[10px]">{label}</span>
+    <span className="eyebrow">{label}</span>
     <div className="h-2 overflow-hidden rounded-full bg-paper/10">
       <div className={`h-full rounded-full transition-[width] duration-700 ease-out-quint ${accent ? 'amb-bg' : 'bg-paper/60'}`} style={{ width: `${(value ?? 0) * 10}%` }} />
     </div>
@@ -28,13 +28,15 @@ export function Detail({ show, tmdb, region, why, actions, footer, more, onMore,
   // Every country's services, fetched when the sheet opens (one small call) and never saved: it would bloat the library.
   const [world, setWorld] = useState<Record<string, Provider[]> | null>(null)
   const [country, setCountry] = useState(region)
+  const [failed, setFailed] = useState(false)
+  const [retry, setRetry] = useState(0)
   useEffect(() => {
-    setWorld(null); setCountry(region)
+    setWorld(null); setCountry(region); setFailed(false)
     if (!tmdb || !show.tmdbId) return
     let live = true
-    tmdb(`/tv/${show.tmdbId}/watch/providers`).then(d => live && setWorld(providersByCountry(d))).catch(() => {})
+    tmdb(`/tv/${show.tmdbId}/watch/providers`).then(d => live && setWorld(providersByCountry(d)), () => live && setFailed(true))
     return () => { live = false }
-  }, [show.tmdbId, tmdb, region])
+  }, [show.tmdbId, tmdb, region, retry])
   const s = full
   const here = country === region ? (world?.[region] ?? s.providers) : world?.[country]
   const onMine = world ? Object.entries(whereOnMine(world, services)) : []
@@ -46,7 +48,7 @@ export function Detail({ show, tmdb, region, why, actions, footer, more, onMore,
           <iframe className="absolute inset-0 h-full w-full" src={`https://www.youtube-nocookie.com/embed/${s.trailer}?autoplay=1&rel=0`} title={`${s.title} trailer`} allow="autoplay; encrypted-media; picture-in-picture" allowFullScreen />
         ) : (
           <>
-            {(s.backdrop ?? s.poster) && <img src={s.backdrop ?? s.poster} alt="" className="absolute inset-0 h-full w-full object-cover" />}
+            {(s.backdrop ?? s.poster) && <img src={s.backdrop ?? s.poster} alt="" width={1280} height={720} fetchPriority="high" className="absolute inset-0 h-full w-full object-cover" />}
             <div className="absolute inset-0 bg-gradient-to-t from-ink-2 via-ink-2/20 to-transparent" />
             {s.trailer && (
               <button onClick={() => setPlay(true)} className="group absolute bottom-5 left-5 flex items-center gap-3 rounded-full bg-paper py-2 pl-2 pr-5 font-medium text-ink shadow-xl transition hover:scale-[1.03] active:scale-95">
@@ -98,10 +100,12 @@ export function Detail({ show, tmdb, region, why, actions, footer, more, onMore,
                 </li>
               ))}
             </ul>
+          ) : failed && !here ? (
+            <p role="alert" className="text-sm text-dim">Couldn't load where it streams. <button onClick={() => setRetry(r => r + 1)} className="amb-text underline underline-offset-2">Try again</button></p>
           ) : <p className="text-sm text-dim">{tmdb ? 'Not on a subscription service here.' : 'Add a TMDB token in Settings to see where it streams.'}</p>}
           {onMine.length > 0 && (
             <div className="space-y-1 text-sm">
-              <p className="eyebrow !text-[10px]">On your services</p>
+              <p className="eyebrow">On your services</p>
               {onMine.map(([name, cs]) => (
                 <p key={name}><span className="font-medium">{name}</span> <span className="text-dim">in {cs.includes(region) ? `${countryName(region)} and ` : ''}{cs.filter(c => c !== region).map(countryName).sort().slice(0, 6).join(', ')}{cs.length > 7 ? ` +${cs.length - 7} more` : ''}</span></p>
               ))}

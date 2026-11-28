@@ -14,7 +14,7 @@ WatchNexta is a static Vite + React 19 + TypeScript app with Tailwind v4 and `mo
 | `src/components/Ambient.tsx` | Blurred backdrop; writes the poster colour to the `--amb` CSS variable. |
 | `src/components/Panels.tsx` | Import, Add show and Settings panels. |
 | `src/components/Profiles.tsx` | `ProfileGate` (runs before `App`: setup, *Who's watching?* picker, PIN entry), `ProfileForm`, DiceBear `Avatar` (`style:seed`, CC0 styles only; a bare seed means Lorelei), `changeProfile`. |
-| `src/components/Sheet.tsx` | Accessible modal sheet, rendered in a portal; the app root is `inert` while it's open and Tab cycles inside it. |
+| `src/components/Sheet.tsx` | Accessible modal sheet, rendered in a portal; the app root is `inert` while it's open and Tab cycles inside it. Each open sheet is a browser history entry: `App` keeps the tab and an open library show in the hash (`#/<tab>/<show id>`), so Back closes the sheet and refresh or a link reopens it. |
 | `src/lib/csv.ts` | Parses IMDb CSV exports into `Show`s. |
 | `src/lib/filters.ts` | `Filters`, `NO_FILTERS`, `pass()` and `bucket()`: plain logic, so `npm test` can cover it. |
 | `src/lib/enrich.ts` | TMDB client, TVmaze fallback, `stripTags`, concurrency `pool`. |

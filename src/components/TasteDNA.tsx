@@ -28,7 +28,7 @@ export function TasteDNA({ shows, f, set, shown }: { shows: Show[]; f: Filters; 
   const di = (d: number) => { const i = decades.findIndex(x => x >= d); return i < 0 ? decades.length - 1 : i }
   const setDec = (a: number, b: number) => set({ ...f, decades: a === decades[0] && b === decades.at(-1) ? null : [a, b] })
   const active = f.ratings.length || f.genres.length || f.decades || f.q
-  const [open, setOpen] = useState(false)
+  const [open, setOpen] = useState(() => matchMedia('(min-width: 768px)').matches) // open on desktop, where there's room
   const reduce = useReducedMotion()
   const bodyId = useId()
   const rs = [...f.ratings].sort((a, b) => a - b)
@@ -96,11 +96,10 @@ export function TasteDNA({ shows, f, set, shown }: { shows: Show[]; f: Filters; 
             <h2 className="eyebrow">Genres · {f.genreMode === 'any' ? 'any selected can match' : 'all selected must match'}</h2>
             <div className="flex rounded-full bg-paper/[0.06] p-0.5 ring-1 ring-line" role="group" aria-label="Genre match">
               {(['all', 'any'] as const).map(m => (
-                <button key={m} onClick={() => set({ ...f, genreMode: m })} aria-pressed={f.genreMode === m} className={`rounded-full min-h-7 px-3 text-xs capitalize transition ${f.genreMode === m ? 'bg-paper text-ink' : 'text-paper/70 hover:text-paper'}`}>{m}</button>
+                <button key={m} onClick={() => set({ ...f, genreMode: m })} aria-pressed={f.genreMode === m} className={`rounded-full min-h-10 px-3.5 text-xs capitalize transition ${f.genreMode === m ? 'bg-paper text-ink' : 'text-paper/70 hover:text-paper'}`}>{m}</button>
               ))}
             </div>
           </div>
-          {active ? <button className="eyebrow amb-text hover:underline" onClick={() => set({ ...NO_FILTERS, genreMode: f.genreMode })}>Reset all</button> : null}
         </div>
         <div className="flex flex-wrap gap-2" role="group" aria-label="Filter by genre">
           {genres.map(([g, n]) => {

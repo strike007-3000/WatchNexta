@@ -30,8 +30,8 @@ function Card({ r, why, match, top, depth, info, onSvc, onSave, onDismiss, onOpe
       onDragEnd={(_, i) => { if (i.offset.x > 120 || i.velocity.x > 700) fling(1); else if (i.offset.x < -120 || i.velocity.x < -700) fling(-1) }}
     >
       <motion.article animate={still ? {} : { rotate: depth * (depth % 2 ? 4 : -3), x: depth * (depth % 2 ? 16 : -12) }} transition={{ type: 'spring', damping: 26, stiffness: 260 }} className={`relative h-full overflow-hidden rounded-[28px] bg-ink-2 ring-1 ring-line ${top ? 'cue-glow' : ''}`}>
-        {(r.backdrop ?? r.poster) && <img src={r.poster ?? r.backdrop} alt="" draggable={false} className="absolute inset-0 h-full w-full object-cover" />}
-        <div className="absolute inset-0 bg-gradient-to-t from-ink from-25% via-ink/80 via-55% to-transparent" />
+        {(r.backdrop ?? r.poster) && <img src={r.poster ?? r.backdrop} alt="" draggable={false} fetchPriority={top ? 'high' : undefined} className="absolute inset-0 h-full w-full object-cover" />}
+        <div className="absolute inset-0 bg-gradient-to-t from-ink from-40% via-ink/85 via-60% to-transparent" />
         <motion.span aria-hidden style={{ opacity: keep }} className="eyebrow absolute left-5 top-5 rotate-[-8deg] rounded-md border-2 border-cue px-2 py-1 !text-sm !text-cue">Up next</motion.span>
         <motion.span aria-hidden style={{ opacity: skip }} className="eyebrow absolute right-5 top-5 rotate-[8deg] rounded-md border-2 border-cut px-2 py-1 !text-sm !text-cut">Not for me</motion.span>
         <div className="absolute inset-x-0 bottom-0 space-y-3 p-6">
@@ -87,7 +87,7 @@ export function ForYouDeck({ recs, why, info = {}, mine, onSave, onDismiss, onOp
   useEffect(() => {
     const k = (e: KeyboardEvent) => {
       // Any open drawer blocks swiping: focus can fall back to <body> when the trailer iframe mounts.
-      if (document.querySelector('[role=dialog]') || (e.target as HTMLElement).closest?.('input,textarea,select')) return
+      if (document.querySelector('[role=dialog]') || (e.target as HTMLElement).closest?.('input,textarea,select,[role=menu]')) return
       if (e.key === 'ArrowRight') act(keep)
       if (e.key === 'ArrowLeft') act(skip)
       if (e.key.toLowerCase() === 'z' && !e.altKey && !e.ctrlKey && !e.metaKey) { e.preventDefault(); back() }
@@ -103,7 +103,7 @@ export function ForYouDeck({ recs, why, info = {}, mine, onSave, onDismiss, onOp
   )
 
   if (!stack.length) return (
-    <div className="grid h-[max(22rem,calc(100dvh-26rem))] md:h-[min(560px,64dvh)] place-items-center rounded-[28px] border border-dashed border-line p-8 text-center">
+    <div className="grid h-[clamp(17rem,calc(100dvh-24rem),34rem)] md:h-[min(560px,64dvh)] place-items-center rounded-[28px] border border-dashed border-line p-8 text-center">
       {recs.length ? (
         <div>
           <p className="display text-3xl">That's tonight's {batch.length}</p>
@@ -119,7 +119,7 @@ export function ForYouDeck({ recs, why, info = {}, mine, onSave, onDismiss, onOp
 
   return (
     <div className="mx-auto w-full max-w-md">
-      <div className="relative h-[max(22rem,calc(100dvh-26rem))] md:h-[min(560px,64dvh)]">
+      <div className="relative h-[clamp(17rem,calc(100dvh-24rem),34rem)] md:h-[min(560px,64dvh)]">
         <AnimatePresence>
           {stack.map((r, i) => <Card key={r.tmdbId} r={r} depth={i} top={i === 0} why={why[r.tmdbId] ?? reasonText(r)} match={match(r)} info={info[r.tmdbId]} onSvc={svc(r)} onSave={keep} onDismiss={skip} onOpen={onOpen} />).reverse()}
         </AnimatePresence>

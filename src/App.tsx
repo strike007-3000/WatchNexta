@@ -5,7 +5,7 @@ import { Detail } from './components/DetailSheet'
 import { ForYouDeck } from './components/ForYouDeck'
 import { AddShow, ImportPanel, SettingsPanel, type Settings } from './components/Panels'
 import { PosterGrid, type Tile } from './components/PosterGrid'
-import { Avatar, changeProfile, ProfileForm, ResetPin, type PublicProfile } from './components/Profiles'
+import { Avatar, changeProfile, Loading, ProfileForm, ResetPin, type PublicProfile } from './components/Profiles'
 import { Sheet } from './components/Sheet'
 import { TasteDNA } from './components/TasteDNA'
 import { NO_FILTERS, pass, type Filters } from './lib/filters'
@@ -25,9 +25,28 @@ const SORTS = { rating: 'Top rated', year: 'Newest', title: 'A–Z' } as const
 const score = (s: Show) => s.yourRating ?? s.imdbRating ?? s.tmdbRating ?? 0
 const MOODS = ['Short & finished', 'Light & funny', 'Dark thriller', 'Hidden gem']
 const WEEK = 7 * 864e5
+const TABS: Tab[] = ['library', 'seasons', 'foryou', 'upnext']
+/** `#/<tab>` or `#/<tab>/<show id>`; the URL carries the tab and an open library show, so refresh and Back work. */
+const readHash = () => {
+  const [t, id] = location.hash.replace(/^#\/?/, '').split('/')
+  return { tab: TABS.includes(t as Tab) ? (t as Tab) : 'library', id: id ? decodeURIComponent(id) : undefined }
+}
 
 export default function App({ me }: { me: PublicProfile | null }) {
-  const [menu, setMenu] = useState(false)
+  const menuRef = useRef<HTMLDivElement>(null)
+  const menuBtn = useRef<HTMLButtonElement>(null)
+  // Place the profile menu under its button and focus the first item when it opens.
+  useEffect(() => {
+    const m = menuRef.current
+    if (!m) return
+    const f = (e: Event) => {
+      if ((e as ToggleEvent).newState !== 'open' || !menuBtn.current) return
+      const r = menuBtn.current.getBoundingClientRect()
+      m.style.top = `${r.bottom + 8}px`; m.style.right = `${document.documentElement.clientWidth - r.right}px`
+      m.querySelector<HTMLElement>('[role=menuitem]')?.focus()
+    }
+    m.addEventListener('toggle', f); return () => m.removeEventListener('toggle', f)
+  }, [me])
   const [added, setAdded] = useState('')
   const [settings, setSettings, settingsReady] = useLocal<Settings>(KEYS.settings, { region: '', ai: { preset: '' } })
   const [localLib, setLocalLib, libReady] = useLocal<Library | null>(KEYS.library, null)
@@ -52,16 +71,38 @@ export default function App({ me }: { me: PublicProfile | null }) {
   const [siteLib, setSiteLib] = useState<Library | null>(null)
   const [loading, setLoading] = useState(true)
   const [hasProxy, setHasProxy] = useState(false)
-  const [tab, setTab] = useState<Tab>('library')
-  const [open, setOpen] = useState<Open>(null)
+  const [tab, setTab] = useState<Tab>(() => readHash().tab)
+  const [open, setOpen] = useState<Open>(() => { const id = readHash().id; return id ? { kind: 'show', id } : null })
+  // History: a tab switch is a step, an open sheet is a step (so Back closes it), switching sheets replaces it.
+  const prevNav = useRef<{ tab: Tab; open: Open }>({ tab, open: null })
+  const after = useRef<string | undefined>(undefined) // URL to land on once a history.back() for a closed sheet settles
+  useEffect(() => {
+    const p = prevNav.current; prevNav.current = { tab, open }
+    const url = `#/${tab}${open?.kind === 'show' ? `/${encodeURIComponent(open.id)}` : ''}`
+    if (!history.state?.sheet && location.hash !== `#/${tab}` && !p.open) history.replaceState(null, '', `#/${tab}`) // a base entry under a linked sheet, so Back closes it
+    if (location.hash === url && !!history.state?.sheet === !!open) return // already there (Back/Forward)
+    if (!p.open && open) history.pushState({ sheet: 1 }, '', url)
+    else if (p.open && !open) { if (history.state?.sheet) { after.current = url; history.back() } else history.replaceState(null, '', url) }
+    else if (open) history.replaceState({ sheet: 1 }, '', url)
+    else if (p.tab !== tab) history.pushState(null, '', url)
+  }, [tab, open])
+  useEffect(() => {
+    const f = () => {
+      if (after.current !== undefined) { const u = after.current; after.current = undefined; if (u !== location.hash) history.replaceState(null, '', u); return }
+      const h = readHash(); setTab(h.tab); setOpen(h.id ? { kind: 'show', id: h.id } : null)
+    }
+    addEventListener('popstate', f); return () => removeEventListener('popstate', f)
+  }, [])
   const [f, setF] = useState<Filters>(NO_FILTERS)
   const [sort, setSort] = useState<keyof typeof SORTS>('rating')
   const [focus, setFocus] = useState<string>()
   const [aiWhy, setAiWhy] = useState<Record<number, string>>({})
   const [aiOrder, setAiOrder] = useState<number[] | null>(null)
   const [aiAsk, setAiAsk] = useState('')
-  const [removed, setRemoved] = useState<{ show: Show; at: number } | null>(null)
-  useEffect(() => { if (!removed) return; const t = setTimeout(() => setRemoved(null), 6000); return () => clearTimeout(t) }, [removed])
+  // One undo toast for removals: library, Up next, and skipped seasons.
+  const [toast, setToast] = useState<{ text: string; undo: () => void; at: number } | null>(null)
+  const notify = (text: string, undo: () => void) => setToast({ text, undo, at: Date.now() })
+  useEffect(() => { if (!toast) return; const t = setTimeout(() => setToast(null), 6000); return () => clearTimeout(t) }, [toast])
   const [aiState, setAiState] = useState<{ busy?: boolean; err?: string }>({})
 
   useEffect(() => {
@@ -153,6 +194,8 @@ export default function App({ me }: { me: PublicProfile | null }) {
   const seasonTiles = (xs: typeof fresh): Tile[] => xs.map(x => ({ key: x.show.id, title: x.show.title, poster: x.show.poster, sub: seasonLabel(x, providersIn(x.show, region, lib?.region)?.[0]?.name) }))
 
   const byId = useMemo(() => new Map(shows.map(s => [s.id, s])), [shows])
+  // A linked show that isn't in this library (another profile's link, or removed): drop it once the library has loaded.
+  useEffect(() => { if (!loading && libReady && open?.kind === 'show' && !byId.has(open.id)) setOpen(null) }, [loading, libReady, open, byId])
   const focused = tab === 'foryou' ? recs[0] : tab === 'upnext' ? upNext.find(u => String(u.tmdbId) === focus) ?? upNext[0] : byId.get(focus ?? '') ?? visible[0]
   const onFocus = useCallback((k: string) => setFocus(k), [])
 
@@ -214,7 +257,7 @@ export default function App({ me }: { me: PublicProfile | null }) {
       <header className="sticky top-0 z-30 border-b border-line/50 bg-ink/40 backdrop-blur-xl">
         <div className="mx-auto flex h-16 max-w-[1400px] items-center gap-6 px-4 md:px-8">
           <a href="/" className="-mx-2 flex min-h-11 items-center gap-2.5 px-2" aria-label="WatchNexta home">
-            <span className="relative grid size-3 place-items-center"><span className="absolute size-3 animate-ping rounded-full amb-bg opacity-40 motion-reduce:hidden" /><span className="size-2.5 rounded-full amb-bg" /></span>
+            <span className="relative grid size-3 place-items-center"><span className="absolute size-3 animate-ping rounded-full amb-bg opacity-40 [animation-iteration-count:3] motion-reduce:hidden" /><span className="size-2.5 rounded-full amb-bg" /></span>
             <span className="display text-2xl" style={{ fontVariationSettings: '"wdth" 100, "opsz" 24' }}>WatchNexta</span>
           </a>
           {lib && (
@@ -232,18 +275,23 @@ export default function App({ me }: { me: PublicProfile | null }) {
             {lib && <button onClick={() => setOpen({ kind: 'import' })} aria-label="Import" className="flex min-h-11 min-w-11 justify-center items-center gap-2 rounded-full px-3 text-sm text-paper/80 hover:bg-paper/10 hover:text-paper">{icon('M10 3v10m0 0l-4-4m4 4l4-4M4 16h12')}<span className="hidden sm:inline">Import</span></button>}
             {me ? (
               <div className="relative">
-                <button onClick={() => setMenu(m => !m)} aria-expanded={menu} aria-haspopup="menu" className="flex min-h-11 items-center gap-2 rounded-full py-1 pl-1 pr-3 text-sm text-paper/85 hover:bg-paper/10 hover:text-paper">
+                <button ref={menuBtn} popoverTarget="profile-menu" aria-haspopup="menu" className="flex min-h-11 items-center gap-2 rounded-full py-1 pl-1 pr-3 text-sm text-paper/85 hover:bg-paper/10 hover:text-paper">
                   <Avatar seed={me.avatar} size={34} /><span className="hidden max-w-[8rem] truncate sm:inline">{me.name}</span>
                 </button>
-                {menu && <>
-                  <div className="fixed inset-0 z-40" onClick={() => setMenu(false)} aria-hidden />
-                  <div role="menu" onKeyDown={e => e.key === 'Escape' && setMenu(false)} className="absolute right-0 top-full z-50 mt-2 w-52 overflow-hidden rounded-2xl bg-ink-2/95 p-1.5 shadow-2xl ring-1 ring-line backdrop-blur-xl">
-                    <p className="truncate px-3 py-2 text-xs text-dim">Signed in as {me.name}</p>
-                    {[['Settings', () => setOpen({ kind: 'settings' })], ...(me.owner ? [['Manage profiles', () => setOpen({ kind: 'addProfile' })]] : []), ['Change profile', changeProfile]].map(([label, go]) => (
-                      <button key={label as string} role="menuitem" autoFocus={label === 'Settings'} onClick={() => { setMenu(false); (go as () => void)() }} className="block min-h-11 w-full rounded-xl px-3 text-left text-sm hover:bg-paper/10">{label as string}</button>
-                    ))}
-                  </div>
-                </>}
+                {/* Popover: top layer, light dismiss and Escape built in, focus goes back to the avatar button on close. */}
+                <div ref={menuRef} id="profile-menu" popover="auto" role="menu" aria-label="Profile"
+                  onKeyDown={e => {
+                    const items = [...e.currentTarget.querySelectorAll<HTMLElement>('[role=menuitem]')], i = items.indexOf(document.activeElement as HTMLElement)
+                    const to = ({ ArrowDown: i + 1, ArrowUp: i - 1, Home: 0, End: items.length - 1 } as Record<string, number>)[e.key]
+                    if (to !== undefined) { e.preventDefault(); items[(to + items.length) % items.length]?.focus() }
+                    if (e.key === 'Tab') e.currentTarget.hidePopover()
+                  }}
+                  className="fixed inset-auto m-0 w-52 overflow-hidden rounded-2xl border-0 bg-ink-2/95 p-1.5 text-paper shadow-2xl ring-1 ring-line backdrop-blur-xl">
+                  <p className="truncate px-3 py-2 text-xs text-dim">Signed in as {me.name}</p>
+                  {[['Settings', () => setOpen({ kind: 'settings' })], ...(me.owner ? [['Manage profiles', () => setOpen({ kind: 'addProfile' })]] : []), ['Change profile', changeProfile]].map(([label, go]) => (
+                    <button key={label as string} role="menuitem" tabIndex={-1} onClick={() => { menuRef.current?.hidePopover(); (go as () => void)() }} className="block min-h-11 w-full rounded-xl px-3 text-left text-sm hover:bg-paper/10 focus-visible:bg-paper/10">{label as string}</button>
+                  ))}
+                </div>
               </div>
             ) : <button onClick={() => setOpen({ kind: 'settings' })} aria-label="Settings" className="grid size-11 place-items-center rounded-full text-paper/80 hover:bg-paper/10 hover:text-paper">{icon('M4 6h8m4 0h0M4 14h2m4 0h6M14 4v4M8 12v4')}</button>}
           </div>
@@ -251,7 +299,7 @@ export default function App({ me }: { me: PublicProfile | null }) {
       </header>
 
       <main className="mx-auto max-w-[1400px] px-4 pb-32 md:px-8">
-        {loading || !libReady || !settingsReady ? null : !lib ? (
+        {loading || !libReady || !settingsReady ? <Loading label="Loading your library…" /> : !lib ? (
           <section className="mx-auto grid min-h-[80dvh] max-w-5xl items-center gap-10 py-10 md:grid-cols-[1.1fr_1fr]">
             <div>
               <p className="eyebrow mb-5">Your next series, from your own history</p>
@@ -343,7 +391,7 @@ export default function App({ me }: { me: PublicProfile | null }) {
           {tabs.map(([t, label, n]) => (
             <button key={t} onClick={() => setTab(t)} aria-current={tab === t ? 'page' : undefined} className={`relative min-h-12 flex-1 rounded-full text-sm font-medium ${tab === t ? 'text-ink' : 'text-paper/70'}`}>
               {tab === t && <motion.span layoutId="mtab" className="absolute inset-0 rounded-full amb-bg" transition={{ type: 'spring', damping: 30, stiffness: 400 }} />}
-              <span className="relative">{label} {n !== undefined && <span className="num text-[11px] opacity-60">{n}</span>}</span>
+              <span className="relative">{label} {n !== undefined && <span className="num text-[11px] opacity-60 max-[380px]:hidden">{n}</span>}</span>
             </button>
           ))}
         </nav>
@@ -352,18 +400,20 @@ export default function App({ me }: { me: PublicProfile | null }) {
       <Sheet open={!!openShow} onClose={close} label={openShow?.title ?? 'Show'} wide>
         {openShowHere && <Detail services={settings.services} show={openShowHere} tmdb={tmdb} region={region} more={moreLike} onMore={openCandidate} actions={<div className="space-y-4">
           {openNew && <div className="flex flex-wrap items-center gap-3">
-            <button onClick={() => { setSeasonHidden(h => [...h, `${openNew.show.tmdbId}:${openNew.n}`]); close() }} className="min-h-11 rounded-full amb-bg px-5 text-sm font-medium text-ink">
+            <button onClick={() => { const key = `${openNew.show.tmdbId}:${openNew.n}`; setSeasonHidden(h => [...h, key]); notify(`${openNew.days <= 0 ? 'Marked watched' : 'Skipped'}: ${openNew.show.title} S${openNew.n}`, () => setSeasonHidden(h => h.filter(x => x !== key))); close() }} className="min-h-11 rounded-full amb-bg px-5 text-sm font-medium text-ink">
               {openNew.days <= 0 ? `I've watched S${openNew.n}` : `Skip S${openNew.n}`}
             </button>
             <span className="text-sm text-dim">Removes it from New seasons until S{openNew.n + 1}.</span>
           </div>}
           <div className="flex flex-wrap items-center gap-2" role="group" aria-label="How did you feel about it?">
-            <button onClick={() => vote(1)} aria-pressed={openShow?.vote === 1} className={`min-h-11 rounded-full px-4 text-sm ring-1 transition ${openShow?.vote === 1 ? 'amb-bg font-medium text-ink ring-transparent' : 'ring-line text-paper/80 hover:text-paper'}`}>👍 Loved it</button>
-            <button onClick={() => vote(-1)} aria-pressed={openShow?.vote === -1} className={`min-h-11 rounded-full px-4 text-sm ring-1 transition ${openShow?.vote === -1 ? 'bg-cut font-medium text-ink ring-transparent' : 'ring-line text-paper/80 hover:text-cut'}`}>👎 Dropped / not for me</button>
+            <button onClick={() => vote(1)} aria-pressed={openShow?.vote === 1} className={`min-h-11 rounded-full px-4 text-sm ring-1 transition ${openShow?.vote === 1 ? 'amb-bg font-medium text-ink ring-transparent' : 'ring-line text-paper/80 hover:text-paper'}`}>
+              <span aria-hidden>👍</span> Loved it</button>
+            <button onClick={() => vote(-1)} aria-pressed={openShow?.vote === -1} className={`min-h-11 rounded-full px-4 text-sm ring-1 transition ${openShow?.vote === -1 ? 'bg-cut font-medium text-ink ring-transparent' : 'ring-line text-paper/80 hover:text-cut'}`}>
+              <span aria-hidden>👎</span> Dropped / not for me</button>
             <span className="text-xs text-dim">{openShow?.vote === 1 ? 'Counts double for your picks.' : openShow?.vote === -1 ? 'Pushes its picks down; no season alerts.' : ''}</span>
           </div>
         </div>} footer={<div className="flex flex-wrap gap-6">
-          <button onClick={() => { setRemoved({ show: openShow!, at: shows.indexOf(openShow!) }); saveShows(cur => cur.filter(s => s.id !== openShowHere.id)); close() }} className="text-sm text-dim underline-offset-4 hover:text-cut hover:underline">Remove from library</button>
+          <button onClick={() => { const show = openShow!, at = shows.indexOf(show); notify(`Removed ${show.title}`, () => saveShows(cur => cur.toSpliced(at, 0, show))); saveShows(cur => cur.filter(s => s.id !== openShowHere.id)); close() }} className="text-sm text-dim underline-offset-4 hover:text-cut hover:underline">Remove from library</button>
         </div>} />}
       </Sheet>
 
@@ -375,18 +425,18 @@ export default function App({ me }: { me: PublicProfile | null }) {
               <button onClick={() => { (deckActions.current?.skip ?? dismiss)(open.rec); close() }} className="min-h-11 rounded-full bg-paper/8 px-5 text-sm ring-1 ring-line hover:text-cut">Not for me</button>
             </> : <>
               <button onClick={() => { watched(open.rec); close() }} className="min-h-11 rounded-full amb-bg px-5 text-sm font-medium text-ink">Watched it: add to library</button>
-              <button onClick={() => { setUpNext(u => u.filter(x => x.tmdbId !== open.rec.tmdbId)); close() }} className="min-h-11 rounded-full bg-paper/8 px-5 text-sm ring-1 ring-line hover:text-cut">Remove from Up next</button>
+              <button onClick={() => { const r = open.rec, at = upNext.findIndex(x => x.tmdbId === r.tmdbId); setUpNext(u => u.filter(x => x.tmdbId !== r.tmdbId)); notify(`Removed ${r.title} from Up next`, () => setUpNext(u => (u.some(x => x.tmdbId === r.tmdbId) ? u : u.toSpliced(Math.max(0, at), 0, r)))); close() }} className="min-h-11 rounded-full bg-paper/8 px-5 text-sm ring-1 ring-line hover:text-cut">Remove from Up next</button>
             </>}
           </div>
         } />}
       </Sheet>
 
       <AnimatePresence>
-        {removed && (
-          <motion.div role="status" initial={{ opacity: 0, y: 16 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: 16 }}
+        {toast && (
+          <motion.div key={toast.at} role="status" initial={{ opacity: 0, y: 16 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: 16 }}
             className="fixed inset-x-3 bottom-24 z-50 mx-auto flex max-w-sm items-center gap-4 rounded-full bg-ink-2/95 py-2 pl-5 pr-2 text-sm shadow-2xl ring-1 ring-line backdrop-blur-xl md:bottom-8">
-            <span className="min-w-0 flex-1 truncate">Removed {removed.show.title}</span>
-            <button onClick={() => { saveShows(cur => cur.toSpliced(removed.at, 0, removed.show)); setRemoved(null) }} className="min-h-10 rounded-full amb-bg px-4 font-medium text-ink">Undo</button>
+            <span className="min-w-0 flex-1 truncate">{toast.text}</span>
+            <button onClick={() => { toast.undo(); setToast(null) }} className="min-h-10 rounded-full amb-bg px-4 font-medium text-ink">Undo</button>
           </motion.div>
         )}
       </AnimatePresence>
@@ -407,8 +457,8 @@ export default function App({ me }: { me: PublicProfile | null }) {
       </Sheet>
       <Sheet open={open?.kind === 'settings'} onClose={close} label="Settings">
         <SettingsPanel owner={!me || !!me.owner} providerNames={[...new Set([...shows.flatMap(s => providersIn(s, region, lib?.region) ?? []), ...Object.values(recInfo).filter(i => i.r === region).flatMap(i => i.p)].map(p => p.name))].sort()} s={{ ...settings, region }} set={setSettings} hasProxy={hasProxy} local={!!localLib} onRematch={tmdb ? rematch : undefined}
-          onResetDismissed={() => setDismissed([])} onClear={() => { setLocalLib(null); close() }}
-          onExport={() => { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([JSON.stringify(lib, null, 1)], { type: 'application/json' })); a.download = 'watchnexta-library.json'; a.click() }} />
+          onResetDismissed={() => { const n = dismissed.length; setDismissed([]); return n }} onClear={() => { setLocalLib(null); close() }}
+          onExport={() => { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([JSON.stringify(lib, null, 1)], { type: 'application/json' })); a.download = 'watchnexta-library.json'; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1000) }} />
       </Sheet>
     </>
   )

@@ -4,7 +4,23 @@ All notable changes to WatchNexta. Newest first.
 
 ## 2026-11-28
 
+### Changed
+- The tab and any open library show are in the URL (`#/library/<id>`), so refresh, Back and links work; Back closes an open sheet.
+- Streaming country is a list of countries instead of a two-letter text box.
+- Filters start open on desktop; the duplicate *Reset all* link is gone (the × clears all).
+- The profile menu is a native popover with arrow-key, Home/End and Escape support, and focus returns to the avatar button.
+- Focus rings, selections and the import drop zone use the focused show's accent colour.
+
 ### Fixed
+- Reduced-motion now covers the app's spring animations (sheets, cards, posters, background), not only CSS ones, and keeps short fades instead of cutting all feedback.
+- Smoother scrolling on phones: the blurred background waits for focus to settle, the grain layer is desktop-only, tile badges no longer blur, and big libraries skip per-tile layout animation and render off-screen tiles lazily.
+- Posters load a size that fits the tile; the first row and the open show's backdrop load first.
+- A loading indicator replaces the blank screen while profiles and the library load.
+- Undo for *Remove from Up next* and for marking a season watched or skipped; *Bring back dismissed picks* says how many came back; *Clear my library* asks for a second tap instead of a browser popup.
+- *Test connection* and *Re-match shows* can't be pressed twice while running; a failed streaming lookup offers *Try again* instead of saying it isn't streaming.
+- The import drop zone shows keyboard focus, each avatar choice has its own label, and small labels, badges, the genre All/Any toggle and the Firefox decade handles are bigger.
+- The For you deck keeps its buttons above the bottom nav on short phones, and the bottom nav drops counts on very narrow screens.
+- The logo dot pulses three times instead of forever; the exported file's temporary URL is released.
 - Rematching shows with TMDB keeps a 👍/👎 or rating you changed while it ran.
 - *On my services* no longer hides library shows or Up next picks whose services aren't known for your country yet (e.g. after changing country), and matches your service even when TMDB lists it after the first six.
 - Coming later cards can be skipped from their sheet, and the New seasons tab rolls over at midnight in a tab left open (including the "While you were away" group and the daily season check).
