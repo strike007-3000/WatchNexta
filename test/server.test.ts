@@ -50,9 +50,19 @@ test('profiles: owner first, PIN unlock with lockout, each profile sees only its
   assert.equal(storeKey(ps, await profileFromCookie('s', kc), 'wc:library'), `p:${kid.id}:wc:library`)
   assert.equal(storeKey(ps, null, 'wc:library'), null, 'no profile cookie, no data once profiles exist')
   assert.equal(await profileFromCookie('s', `${PROFILE_COOKIE}=${kid.id}.${Date.now()}.forged`), null)
-  assert.equal(await profileFromCookie('other', kc), null, 'a new site passphrase signs profiles out')
+  assert.equal(await profileFromCookie('other', kc), null, 'signed with PROFILE_SECRET only')
+  assert.equal(await profileFromCookie('', kc), null, 'no secret configured: nobody is signed in')
   assert.ok(await isOwner(kv, 's', oc))
   assert.ok(!(await isOwner(kv, 's', kc)), 'hosted Gemini is owner-only')
+
+  assert.equal((await call('/pin', { id: kid.id, pin: '2222' }, kc)).status, 403, 'only the owner resets PINs')
+  assert.equal((await call('/pin', { id: kid.id, pin: '2222' }, oc)).status, 200)
+  assert.equal((await call('/unlock', { id: kid.id, pin: '1111' })).status, 401, 'old PIN stops working')
+  const kc2 = cookieOf(await call('/unlock', { id: kid.id, pin: '2222' }))
+  assert.equal(await profileFromCookie('s', kc2), kid.id, 'reset keeps the profile id, so its data stays attached')
+
+  m.set('profiles', '{corrupt')
+  await assert.rejects(readProfiles(kv), 'corrupt profiles fail closed instead of reading as single-user')
 })
 
 test('avatar: style:seed picks a no-credit style; old bare seeds and unknown styles fall back to Lorelei', async () => {

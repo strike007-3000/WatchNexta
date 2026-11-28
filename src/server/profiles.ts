@@ -25,13 +25,15 @@ async function hmac(secret: string, msg: string) {
 /** Cookie value `<id>.<issued ms>.<signature>`. */
 export const signProfile = async (secret: string, id: string, now = Date.now()) => `${id}.${now}.${await hmac(secret, `${id}.${now}`)}`
 export async function profileFromCookie(secret: string, cookie: string | null, now = Date.now()) {
+  if (!secret) return null // an empty key would let anyone sign a cookie
   const t = (cookie ?? '').split(/;\s*/).find(c => c.startsWith(`${PROFILE_COOKIE}=`))?.slice(PROFILE_COOKIE.length + 1)
   const [id, ts, sig] = (t ?? '').split('.')
   const age = now - Number(ts)
   return id && sig && age >= 0 && age < DAYS * 864e5 && sig === await hmac(secret, `${id}.${ts}`) ? id : null
 }
 
-export const readProfiles = async (kv: KV): Promise<Profile[]> => { try { return JSON.parse((await kv.get('profiles')) ?? '[]') } catch { return [] } }
+// Throws on a KV error or corrupt JSON: treating that as "no profiles" would open the owner's data to anyone.
+export const readProfiles = async (kv: KV): Promise<Profile[]> => JSON.parse((await kv.get('profiles')) ?? '[]')
 const pub = ({ id, name, avatar, owner }: Profile): PublicProfile => ({ id, name, avatar, owner })
 
 /** The KV key a synced value lives under for this profile, or null when the caller has no right to it. No profiles yet = single-user mode, as before. */
@@ -53,7 +55,7 @@ const json = (v: unknown, status = 200, headers: Record<string, string> = {}) =>
 const cookie = (v: string, age: number) => `${PROFILE_COOKIE}=${v}; Path=/; HttpOnly; Secure; SameSite=Strict; Max-Age=${age}`
 const NAME = /^[^<>]{1,24}$/, SEED = /^(?:[a-z-]{1,20}:)?[\w-]{1,32}$/, PIN = /^\d{4,6}$/ // SEED: `style:seed`
 
-/** GET /api/profiles · POST /api/profiles (create) · POST /api/profiles/unlock · POST /api/profiles/logout */
+/** GET /api/profiles · POST /api/profiles (create) · POST /api/profiles/unlock · POST /api/profiles/pin (owner resets a PIN) · POST /api/profiles/logout */
 export async function handleProfiles(request: Request, kv: KV, secret: string, now = Date.now()): Promise<Response> {
   const action = new URL(request.url).pathname.replace(/^\/api\/profiles\/?/, '')
   const profiles = await readProfiles(kv)
@@ -78,6 +80,18 @@ export async function handleProfiles(request: Request, kv: KV, secret: string, n
     }
     await kv.delete?.(failKey)
     return json({ me: p.id }, 200, { 'set-cookie': cookie(await signProfile(secret, p.id, now), DAYS * 86400) })
+  }
+
+  if (action === 'pin') {
+    // Owner-only PIN reset. Keeps the profile id, so the profile's data (`p:<id>:…`) stays attached.
+    if (!profiles.find(p => p.id === signedIn)?.owner) return json({ error: 'Only the owner can reset PINs' }, 403)
+    const p = profiles.find(x => x.id === body.id)
+    if (!p) return json({ error: 'No such profile' }, 404)
+    if (!PIN.test(pin)) return json({ error: 'PIN must be 4–6 digits' }, 400)
+    p.salt = crypto.randomUUID(); p.hash = await hashPin(pin, p.salt)
+    await kv.put('profiles', JSON.stringify(profiles))
+    await kv.delete?.(`pinfail:${p.id}`)
+    return json({ profile: pub(p) })
   }
 
   if (!action) {

@@ -5,7 +5,7 @@ import { Detail } from './components/DetailSheet'
 import { ForYouDeck } from './components/ForYouDeck'
 import { AddShow, ImportPanel, SettingsPanel, type Settings } from './components/Panels'
 import { PosterGrid, type Tile } from './components/PosterGrid'
-import { Avatar, changeProfile, ProfileForm, type PublicProfile } from './components/Profiles'
+import { Avatar, changeProfile, ProfileForm, ResetPin, type PublicProfile } from './components/Profiles'
 import { Sheet } from './components/Sheet'
 import { TasteDNA } from './components/TasteDNA'
 import { NO_FILTERS, pass, type Filters } from './lib/filters'
@@ -228,7 +228,7 @@ export default function App({ me }: { me: PublicProfile | null }) {
                   <div className="fixed inset-0 z-40" onClick={() => setMenu(false)} aria-hidden />
                   <div role="menu" onKeyDown={e => e.key === 'Escape' && setMenu(false)} className="absolute right-0 top-full z-50 mt-2 w-52 overflow-hidden rounded-2xl bg-ink-2/95 p-1.5 shadow-2xl ring-1 ring-line backdrop-blur-xl">
                     <p className="truncate px-3 py-2 text-xs text-dim">Signed in as {me.name}</p>
-                    {[['Settings', () => setOpen({ kind: 'settings' })], ...(me.owner ? [['Add profile', () => setOpen({ kind: 'addProfile' })]] : []), ['Change profile', changeProfile]].map(([label, go]) => (
+                    {[['Settings', () => setOpen({ kind: 'settings' })], ...(me.owner ? [['Manage profiles', () => setOpen({ kind: 'addProfile' })]] : []), ['Change profile', changeProfile]].map(([label, go]) => (
                       <button key={label as string} role="menuitem" autoFocus={label === 'Settings'} onClick={() => { setMenu(false); (go as () => void)() }} className="block min-h-11 w-full rounded-xl px-3 text-left text-sm hover:bg-paper/10">{label as string}</button>
                     ))}
                   </div>
@@ -386,10 +386,12 @@ export default function App({ me }: { me: PublicProfile | null }) {
       <Sheet open={open?.kind === 'add'} onClose={close} label="Add a show">
         <AddShow tmdb={tmdb} region={region} owned={new Set(shows.flatMap(s => [s.id, `tmdb:${s.tmdbId}`]))} onAdd={s => { addShow(s); setFocus(s.id); close(); setTab('library') }} />
       </Sheet>
-      <Sheet open={open?.kind === 'addProfile'} onClose={() => { close(); setAdded('') }} label="Add a profile">
+      <Sheet open={open?.kind === 'addProfile'} onClose={() => { close(); setAdded('') }} label="Manage profiles">
         <div className="px-5 pb-10 pt-5 md:px-8">
           {added ? <div className="space-y-4"><h2 className="display text-4xl">Added {added}</h2><p className="text-sm text-dim">They can pick their profile from Change profile and open it with their PIN.</p></div>
             : <ProfileForm onDone={p => setAdded(p.name)} />}
+          <hr className="my-10 border-line" />
+          <ResetPin />
         </div>
       </Sheet>
       <Sheet open={open?.kind === 'settings'} onClose={close} label="Settings">

@@ -87,7 +87,7 @@ export function ForYouDeck({ recs, why, info = {}, mine, onSave, onDismiss, onOp
       if (document.querySelector('[role=dialog]') || (e.target as HTMLElement).closest?.('input,textarea,select')) return
       if (e.key === 'ArrowRight') act(keep)
       if (e.key === 'ArrowLeft') act(skip)
-      if (e.key.toLowerCase() === 'z' && !e.altKey) { e.preventDefault(); back() }
+      if (e.key.toLowerCase() === 'z' && !e.altKey && !e.ctrlKey && !e.metaKey) { e.preventDefault(); back() }
     }
     addEventListener('keydown', k); return () => removeEventListener('keydown', k)
   })

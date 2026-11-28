@@ -23,7 +23,7 @@ WatchNexta is a static Vite + React 19 + TypeScript app with Tailwind v4 and `mo
 | `src/lib/score.ts` | `recommend()` scores TMDB candidates by genre affinity and source-show weight (`showWeight`: rating-based, ×2 for 👍, −0.5 for 👎; picks only 👎 shows point to are dropped); `reasonText()` explains a pick. |
 | `src/lib/seasons.ts` | New-season logic: `seasonInfo()` reads a TMDB `/tv/{id}` response, `due()` picks shows to re-check, `newSeasons()` applies the ±14-day window. |
 | `src/lib/store.ts` | `useLocal` IndexedDB hook (moves old localStorage values over once) and `KEYS`. `setProfilePrefix` scopes local keys per profile. |
-| `src/server/profiles.ts` | Profile logic shared by Functions and tests: PIN hashing, signed `wc_prof` cookie, `storeKey` (owner keeps original keys, others `p:<id>:<key>`), `isOwner`, `handleProfiles`. |
+| `src/server/profiles.ts` | Profile logic shared by Functions and tests: PIN hashing, signed `wc_prof` cookie, `storeKey` (owner keeps original keys, others `p:<id>:<key>`), `isOwner`, `handleProfiles` (list, create, unlock, owner PIN reset, logout). Cookies are signed with `PROFILE_SECRET`, never the site passphrase. `readProfiles` throws on KV errors so they never read as single-user. |
 | `src/services/aiRecommender.ts` | AI provider presets and `rerank()`. Add a provider by adding a preset. |
 | `functions/_middleware.ts` | Passphrase gate (`SITE_PASSPHRASE`) for every route: signed cookie that expires server-side after 30 days, 10 wrong tries per IP per 15 min (counted in `STORE` as `fail:<ip>`), anti-framing headers on Function responses. |
 | `functions/api/tmdb/[[path]].ts` | Pages Function proxying TMDB with `TMDB_READ_TOKEN`. |
@@ -63,7 +63,7 @@ Internal names keep the old `watchcue` spelling on purpose: the IndexedDB name, 
 | `wc:visits` | `{ prev, last }` visit days for *While you were away* |
 | `wc:recInfo` | Per TMDB id: status, season count, providers, country, fetch time (week-long cache, not synced) |
 
-**Profiles:** `ProfileGate` asks `/api/profiles` who is signed in before `App` mounts. Non-owner profiles use local keys prefixed `p:<id>:` (the owner keeps the originals), and the server stores their synced keys the same way, so nothing mixes. Changing profile clears the `wc_prof` cookie and reloads the page, so no state carries over. Without `/api/profiles` (local dev, no `STORE`) the app runs single-user as before. KV also holds `profiles` (names, avatar seeds, salted PIN hashes).
+**Profiles:** `ProfileGate` asks `/api/profiles` who is signed in before `App` mounts. Non-owner profiles use local keys prefixed `p:<id>:` (the owner keeps the originals), and the server stores their synced keys the same way, so nothing mixes. Changing profile clears the `wc_prof` cookie and reloads the page, so no state carries over. Without `/api/profiles` (local dev, or a 503 because `STORE` isn't bound) the app runs single-user as before; any other failure keeps the app locked behind a retry screen. Every sync PUT carries `x-profile` (the tab's profile id); `/api/store` answers 409 if the cookie now names another profile, and the tab drops that write (its pending flag re-uploads it when that profile next opens). A failed upload retries only if no newer value is queued, and a failed startup read still marks later edits pending. KV also holds `profiles` (names, avatar seeds, salted PIN hashes).
 
 Values saved by older versions in localStorage are copied to IndexedDB on first load, then removed from localStorage.
 
