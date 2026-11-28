@@ -24,6 +24,12 @@ export const Avatar = ({ seed, size = 40 }: { seed: string; size?: number }) => 
 export const changeProfile = () => post('/logout').finally(() => location.reload())
 
 const pinInput = 'min-h-12 w-full rounded-xl bg-ink-2/70 px-4 text-center text-2xl tracking-[0.5em] ring-1 ring-line focus:outline-none focus:ring-2 focus:ring-cue num'
+/** Shown while profiles or the library load, so the first paint isn't an empty page. */
+export const Loading = ({ label = 'Loading…' }: { label?: string }) => (
+  <div role="status" className="grid min-h-[60dvh] place-items-center">
+    <span className="flex items-center gap-3 text-sm text-dim"><span aria-hidden className="size-2.5 animate-pulse rounded-full amb-bg" />{label}</span>
+  </div>
+)
 const Shell = ({ children }: { children: ReactNode }) => <main className="mx-auto grid min-h-dvh max-w-xl place-items-center px-5 py-10">{children}</main>
 
 /** Name, avatar and PIN. Used for the first (owner) profile and when the owner adds someone. */
@@ -57,8 +63,8 @@ export function ProfileForm({ first, onDone }: { first?: boolean; onDone: (p: Pu
           ))}
         </div>
         <div className="flex flex-wrap items-center gap-3">
-          {options.map(s => (
-            <button key={s} type="button" onClick={() => setSeed(s)} aria-pressed={seed === s} aria-label="Pick this avatar" className={`rounded-full p-0.5 ring-2 transition ${seed === s ? 'ring-cue' : 'ring-transparent hover:ring-line'}`}><Avatar seed={`${style}:${s}`} size={52} /></button>
+          {options.map((s, i) => (
+            <button key={s} type="button" onClick={() => setSeed(s)} aria-pressed={seed === s} aria-label={`${STYLES[style]} avatar ${i + 1} of ${options.length}`} className={`rounded-full p-0.5 ring-2 transition ${seed === s ? 'ring-cue' : 'ring-transparent hover:ring-line'}`}><Avatar seed={`${style}:${s}`} size={52} /></button>
           ))}
           <button type="button" onClick={() => { const n = seeds(); setOptions(n); setSeed(n[0]) }} className="min-h-11 rounded-full px-4 text-sm text-dim ring-1 ring-line hover:text-paper">Shuffle</button>
         </div>
@@ -136,7 +142,7 @@ export function ProfileGate({ children }: { children: (me: PublicProfile | null)
       .then(r => r.status === 503 || (r.ok && !r.headers.get('content-type')?.includes('json')) ? 'off' : r.ok ? r.json() : 'error')
       .then(setState, () => setState('error'))
   }, [tries])
-  if (!state) return null
+  if (!state) return <Shell><Loading /></Shell>
   if (state === 'off') return <>{children(null)}</>
   if (state === 'error') return (
     <Shell><div role="alert" className="space-y-4 text-center">

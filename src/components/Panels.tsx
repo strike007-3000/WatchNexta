@@ -14,7 +14,15 @@ const Btn = ({ primary, ...p }: React.ButtonHTMLAttributes<HTMLButtonElement> & 
 const Field = ({ label, hint, children }: { label: string; hint?: React.ReactNode; children: React.ReactNode }) => (
   <label className="block space-y-1.5"><span className="eyebrow">{label}</span>{children}{hint && <span className="block text-xs text-dim">{hint}</span>}</label>
 )
-const input = 'w-full min-h-11 rounded-xl bg-ink/70 px-3.5 text-[15px] ring-1 ring-line placeholder:text-dim/60 focus:outline-none focus:ring-2 focus:ring-cue'
+// Every ISO region the browser can name, A–Z by name. shortcut: built from the browser's names, so very new codes may be missing.
+const regions = (() => {
+  try {
+    const dn = new Intl.DisplayNames(undefined, { type: 'region', fallback: 'none' })
+    const codes = Array.from({ length: 676 }, (_, i) => String.fromCharCode(65 + Math.floor(i / 26), 65 + (i % 26)))
+    return codes.flatMap(c => { const n = !/^(AA|Q[M-Z]|X[A-Z]|ZZ|EU|EZ|UN)$/.test(c) && dn.of(c); return n ? [[c, n] as const] : [] }).sort((a, b) => a[1].localeCompare(b[1]))
+  } catch { return [] }
+})()
+const input = 'w-full min-h-11 rounded-xl bg-ink/70 px-3.5 text-[15px] ring-1 ring-line placeholder:text-dim focus:outline-none focus:ring-2 focus:ring-cue'
 
 /* ------------------------------------------------------------------ Import */
 
@@ -63,7 +71,7 @@ export function ImportPanel({ tmdb, region, onDone }: { tmdb: Tmdb | null; regio
         </div>
       ) : (
         <label onDragOver={e => { e.preventDefault(); setOver(true) }} onDragLeave={() => setOver(false)} onDrop={e => { e.preventDefault(); setOver(false); files(e.dataTransfer.files) }}
-          className={`grid min-h-48 cursor-pointer place-items-center rounded-2xl border-2 border-dashed p-6 text-center transition ${over ? 'border-cue bg-cue/10' : 'border-line hover:border-paper/30 hover:bg-paper/5'}`}>
+          className={`grid min-h-48 cursor-pointer place-items-center rounded-2xl border-2 border-dashed p-6 text-center transition has-[input:focus-visible]:outline-2 has-[input:focus-visible]:outline-offset-3 has-[input:focus-visible]:outline-cue ${over ? 'border-cue bg-cue/10' : 'border-line hover:border-paper/30 hover:bg-paper/5'}`}>
           <input type="file" accept=".csv,text/csv,.json,application/json" multiple className="sr-only" onChange={e => files(e.target.files)} />
           <span><span className="display block text-3xl">Drop CSV files</span><span className="mt-1 block text-sm text-dim">or tap to choose</span></span>
         </label>
@@ -143,12 +151,18 @@ export function AddShow({ tmdb, region, owned, onAdd }: { tmdb: Tmdb | null; reg
 /* ------------------------------------------------------------------ Settings */
 
 export function SettingsPanel({ s, set, hasProxy, onResetDismissed, onExport, onClear, local, onRematch, providerNames = [], owner = true }: {
-  owner?: boolean; providerNames?: string[]; s: Settings; set: (s: Settings) => void; hasProxy: boolean; onResetDismissed: () => void; onExport: () => void; onClear: () => void; local: boolean
+  owner?: boolean; providerNames?: string[]; s: Settings; set: (s: Settings) => void; hasProxy: boolean; onResetDismissed: () => number; onExport: () => void; onClear: () => void; local: boolean
   onRematch?: () => Promise<{ found: number; of: number }>
 }) {
   const [rematched, setRematched] = useState('')
   const p = presetOf(s.ai) ?? PRESETS[1]
   const [test, setTest] = useState('')
+  const [testing, setTesting] = useState(false)
+  const [matching, setMatching] = useState(false)
+  const [note, setNote] = useState('')
+  // Clearing takes a second tap within 5 s instead of a browser confirm() box.
+  const [arm, setArm] = useState(false)
+  useEffect(() => { if (!arm) return; const t = setTimeout(() => setArm(false), 5000); return () => clearTimeout(t) }, [arm])
   const ai = (patch: Partial<AiSettings>) => set({ ...s, ai: { ...s.ai, ...patch } })
 
   return (
@@ -160,8 +174,13 @@ export function SettingsPanel({ s, set, hasProxy, onResetDismissed, onExport, on
         {!import.meta.env.PROD && <Field label="TMDB read access token" hint={hasProxy ? 'This site already has TMDB access. Only add your own if you want to.' : <>Free at themoviedb.org → Settings → API. Stored only in this browser.</>}>
           <input type="password" autoComplete="off" className={input} value={s.tmdbToken ?? ''} onChange={e => set({ ...s, tmdbToken: e.target.value.trim() || undefined })} placeholder="eyJhbGciOi…" />
         </Field>}
-        <Field label="Streaming country" hint="Two-letter code, e.g. US, GB, IN, DE.">
-          <input className={`${input} num uppercase`} maxLength={2} value={s.region} onChange={e => set({ ...s, region: e.target.value.toUpperCase() })} />
+        <Field label="Streaming country">
+          {regions.length ? (
+            <select className={input} value={s.region} onChange={e => set({ ...s, region: e.target.value })}>
+              {!regions.some(([c]) => c === s.region) && <option value={s.region}>{s.region}</option>}
+              {regions.map(([c, n]) => <option key={c} value={c}>{n}</option>)}
+            </select>
+          ) : <input className={`${input} num uppercase`} maxLength={2} value={s.region} onChange={e => set({ ...s, region: e.target.value.toUpperCase() })} />}
         </Field>
         {providerNames.length > 0 && <fieldset className="space-y-2">
           <legend className="text-sm font-medium">My services</legend>
@@ -189,7 +208,7 @@ export function SettingsPanel({ s, set, hasProxy, onResetDismissed, onExport, on
           <Field label="Model"><input className={`${input} num text-sm`} value={s.ai.model ?? p.model} onChange={e => ai({ model: e.target.value })} /></Field>
           {p.kind === 'openai' && <Field label="Endpoint" hint={p.id === 'ollama' ? 'Start Ollama with OLLAMA_ORIGINS=* so the browser can reach it.' : undefined}><input className={`${input} num text-sm`} value={s.ai.baseUrl ?? p.baseUrl} onChange={e => ai({ baseUrl: e.target.value })} /></Field>}
           <div className="flex items-center gap-3">
-            <Btn onClick={async () => { setTest('Testing…'); try { setTest(`Connected: “${(await ask(s.ai, 'Reply with one word.', 'Say ready')).trim().slice(0, 40)}”`) } catch (e) { setTest((e as Error).message) } }}>Test connection</Btn>
+            <Btn disabled={testing} onClick={async () => { setTesting(true); setTest('Testing…'); try { setTest(`Connected: “${(await ask(s.ai, 'Reply with one word.', 'Say ready')).trim().slice(0, 40)}”`) } catch (e) { setTest((e as Error).message) } finally { setTesting(false) } }}>Test connection</Btn>
             <span className="text-sm text-dim" role="status">{test}</span>
           </div>
         </>}
@@ -199,11 +218,13 @@ export function SettingsPanel({ s, set, hasProxy, onResetDismissed, onExport, on
         <h3 className="text-lg font-semibold">Your data</h3>
         <div className="flex flex-wrap gap-3">
           <Btn onClick={onExport}>Export library (JSON)</Btn>
-          <Btn onClick={onResetDismissed}>Bring back dismissed picks</Btn>
-          {onRematch && <Btn onClick={async () => { setRematched('Matching…'); const r = await onRematch(); setRematched(r.of ? `Matched ${r.found} of ${r.of} shows` : 'Every show already has TMDB data.') }}>Re-match shows missing TMDB data</Btn>}
-          {local && <Btn className="!text-cut" onClick={() => confirm('Remove your imported library and added shows? This also clears the copy saved on your site, if there is one.') && onClear()}>Clear my library</Btn>}
+          <Btn onClick={() => { const n = onResetDismissed(); setNote(n ? `Brought back ${n} dismissed ${n === 1 ? 'pick' : 'picks'}.` : 'No dismissed picks to bring back.') }}>Bring back dismissed picks</Btn>
+          {onRematch && <Btn disabled={matching} onClick={async () => { setMatching(true); setRematched('Matching…'); try { const r = await onRematch(); setRematched(r.of ? `Matched ${r.found} of ${r.of} shows` : 'Every show already has TMDB data.') } catch { setRematched('Matching failed. Try again.') } finally { setMatching(false) } }}>Re-match shows missing TMDB data</Btn>}
+          {local && <Btn className="!text-cut" onClick={() => (arm ? (setArm(false), onClear()) : setArm(true))}>{arm ? 'Tap again to clear' : 'Clear my library'}</Btn>}
         </div>
+        {arm && <p role="alert" className="text-sm text-cut">This removes your imported library and added shows, including the copy saved on your site if there is one.</p>}
         {rematched && <p role="status" className="text-sm text-dim">{rematched}</p>}
+        {note && <p role="status" className="text-sm text-dim">{note}</p>}
       </section>
 
       <footer className="space-y-1 border-t border-line pt-6 text-xs text-dim">
