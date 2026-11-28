@@ -200,6 +200,7 @@ export function SettingsPanel({ s, set, hasProxy, onResetDismissed, onExport, on
       </section>
 
       <footer className="space-y-1 border-t border-line pt-6 text-xs text-dim">
+        <a href="https://www.themoviedb.org" target="_blank" rel="noreferrer" className="inline-block pb-1"><img src="/tmdb-logo.svg" alt="TMDB" className="h-3" /></a>
         <p>This product uses the TMDB API but is not endorsed or certified by TMDB.</p>
         <p>Streaming availability from JustWatch, via TMDB.</p>
         <p>Show data also from TVmaze (CC BY-SA). Not affiliated with IMDb.</p>

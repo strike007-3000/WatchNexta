@@ -8,6 +8,7 @@ All notable changes to WatchNexta. Newest first.
 - Renamed the app from WatchCue to WatchNexta (title, header, docs, export file name `watchnexta-library.json`). Storage names, cookies and the Cloudflare project keep `watchcue`, so no data is lost and nobody is signed out.
 
 ### Added
+- TMDB logo (official, `public/tmdb-logo.svg`) in the Settings credits, linking to themoviedb.org.
 - JustWatch credit in the README (streaming availability comes from JustWatch via TMDB).
 - Privacy policy now covers the profile cookie (`wc_prof`) and per-profile wrong-PIN counting.
 - Family profiles (needs the `STORE` KV binding): after the site passphrase, pick who's watching and enter that profile's 4–6 digit PIN. The first profile is the owner and keeps the existing data; only the owner can add profiles (up to 8). Each profile has its own library, Up next, votes, seasons and settings; nothing is shared. The header shows your DiceBear avatar (pick a style: Sketch, Peeps, Lorelei, Blobs or Pixel; only CC0 styles that need no credit) and name, with Settings, Add profile (owner) and Change profile.
