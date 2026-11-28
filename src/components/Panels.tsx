@@ -126,9 +126,11 @@ export function AddShow({ tmdb, region, owned, onAdd }: { tmdb: Tmdb | null; reg
 
 /* ------------------------------------------------------------------ Settings */
 
-export function SettingsPanel({ s, set, hasProxy, onResetDismissed, onExport, onClear, local }: {
+export function SettingsPanel({ s, set, hasProxy, onResetDismissed, onExport, onClear, local, onRematch }: {
   s: Settings; set: (s: Settings) => void; hasProxy: boolean; onResetDismissed: () => void; onExport: () => void; onClear: () => void; local: boolean
+  onRematch?: () => Promise<{ found: number; of: number }>
 }) {
+  const [rematched, setRematched] = useState('')
   const p = presetOf(s.ai) ?? PRESETS[1]
   const [test, setTest] = useState('')
   const ai = (patch: Partial<AiSettings>) => set({ ...s, ai: { ...s.ai, ...patch } })
@@ -172,8 +174,10 @@ export function SettingsPanel({ s, set, hasProxy, onResetDismissed, onExport, on
         <div className="flex flex-wrap gap-3">
           <Btn onClick={onExport}>Export library (JSON)</Btn>
           <Btn onClick={onResetDismissed}>Bring back dismissed picks</Btn>
-          {local && <Btn className="!text-cut" onClick={() => confirm('Remove your imported library and added shows from this browser?') && onClear()}>Clear my library</Btn>}
+          {onRematch && <Btn onClick={async () => { setRematched('Matching…'); const r = await onRematch(); setRematched(`Matched ${r.found} of ${r.of} shows`) }}>Re-match shows missing TMDB data</Btn>}
+          {local && <Btn className="!text-cut" onClick={() => confirm('Remove your imported library and added shows? This also clears the copy saved on your site, if there is one.') && onClear()}>Clear my library</Btn>}
         </div>
+        {rematched && <p role="status" className="text-sm text-dim">{rematched}</p>}
       </section>
 
       <footer className="space-y-1 border-t border-line pt-6 text-xs text-dim">

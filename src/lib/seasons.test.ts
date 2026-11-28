@@ -1,0 +1,41 @@
+import { test } from 'node:test'
+import assert from 'node:assert/strict'
+import { due, newSeasons, nextVisits, seasonInfo, seasonLabel } from './seasons.ts'
+import type { Show } from './types.ts'
+
+const now = new Date('2026-11-28T12:00:00')
+const show = (tmdbId: number, endYear?: number): Show => ({ id: `t${tmdbId}`, tmdbId, title: `T${tmdbId}`, kind: 'series', genres: [], endYear })
+
+test('seasonInfo picks the nearest dated season 2+, ignoring specials and season 1', () => {
+  const d = { last_air_date: '2026-11-20', seasons: [
+    { season_number: 0, air_date: '2026-11-28' }, { season_number: 1, air_date: '2026-11-27' },
+    { season_number: 2, air_date: '2025-01-01' }, { season_number: 3, air_date: '2026-12-05' }, { season_number: 4, air_date: null },
+  ] }
+  const i = seasonInfo(d, now.getTime())
+  assert.deepEqual([i.n, i.air, i.last], [3, '2026-12-05', '2026-11-20'])
+})
+
+test('newSeasons keeps ±14 days, drops dismissed, sorts by air date', () => {
+  const shows = [show(1), show(2), show(3), show(4), show(5)]
+  const at = now.getTime()
+  const map = { 1: { n: 2, air: '2026-12-12', at }, 2: { n: 3, air: '2026-11-24', at }, 3: { n: 2, air: '2026-12-13', at }, 4: { n: 5, air: '2026-11-14', at }, 5: { n: 2, air: '2026-11-29', at } }
+  const out = newSeasons(shows, map, ['5:2'], now)
+  assert.deepEqual(out.map(x => x.show.tmdbId), [4, 2, 1])
+  assert.deepEqual(out.map(seasonLabel), ['S5 · aired 14 days ago', 'S3 · aired 4 days ago', `S2 · airs ${new Date('2026-12-12T00:00').toLocaleDateString(undefined, { month: 'short', day: 'numeric' })}`])
+})
+
+test('due skips recent checks, long-ended shows, and shows without a TMDB id', () => {
+  const t = now.getTime()
+  const shows = [show(1), show(2), show(3, 2020), show(4, 2026), show(5, 2025), { ...show(6), tmdbId: undefined }]
+  const map = { 2: { at: t - 1000 }, 5: { last: '2025-03-01', at: t - 2 * 864e5 } }
+  assert.deepEqual(due(shows, map, t), [1, 4])
+})
+
+test('since: a last visit older than 14 days widens the past window; visits keep the previous day all day', () => {
+  const at = now.getTime(), map = { 1: { n: 2, air: '2026-10-20', at }, 2: { n: 2, air: '2026-09-01', at } }
+  assert.deepEqual(newSeasons([show(1), show(2)], map, [], now).length, 0)
+  assert.deepEqual(newSeasons([show(1), show(2)], map, [], now, '2026-10-01').map(x => x.show.tmdbId), [1])
+  assert.deepEqual(nextVisits({ last: '2026-10-01' }, '2026-11-28'), { prev: '2026-10-01', last: '2026-11-28' })
+  const v = { prev: '2026-10-01', last: '2026-11-28' }
+  assert.equal(nextVisits(v, '2026-11-28'), v)
+})

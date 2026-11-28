@@ -11,3 +11,4 @@ data/*
 public/library.json
 .claude/
 *.tsbuildinfo
+wrangler.toml

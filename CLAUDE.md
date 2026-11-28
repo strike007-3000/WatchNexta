@@ -15,4 +15,4 @@ Before finishing, run `npm run build` and `npm test`.
 
 ## Never commit
 
-`data/`, `public/library.json`, `.env`, `.cache/`.
+`data/`, `public/library.json`, `.env`, `.cache/`, `wrangler.toml` (holds the KV id; commit `wrangler.example.toml` instead).

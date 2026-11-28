@@ -1,15 +1,72 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 
-// shortcut: localStorage caps at ~5 MB (≈1,500 enriched shows); move to IndexedDB if libraries get bigger.
-export function useLocal<T>(key: string, initial: T) {
-  const [v, setV] = useState<T>(() => {
-    try { const s = localStorage.getItem(key); return s ? JSON.parse(s) : initial } catch { return initial }
-  })
-  useEffect(() => {
-    try { v === null ? localStorage.removeItem(key) : localStorage.setItem(key, JSON.stringify(v)) }
-    catch (e) { console.warn(`Could not save ${key}:`, e) }
-  }, [key, v])
-  return [v, setV] as const
+// One IndexedDB object store of key → value. No size cap worth worrying about, unlike localStorage's ~5 MB.
+let dbp: Promise<IDBDatabase> | undefined
+const db = () => (dbp ??= new Promise((res, rej) => {
+  const r = indexedDB.open('watchcue', 1)
+  r.onupgradeneeded = () => r.result.createObjectStore('kv')
+  r.onsuccess = () => res(r.result)
+  r.onerror = () => rej(r.error)
+}))
+const tx = <T,>(mode: IDBTransactionMode, fn: (s: IDBObjectStore) => IDBRequest) => db().then(d => new Promise<T>((res, rej) => {
+  const t = d.transaction('kv', mode), q = fn(t.objectStore('kv'))
+  t.oncomplete = () => res(q.result)
+  t.onerror = t.onabort = () => rej(t.error)
+}))
+const idbGet = (k: string) => tx<unknown>('readonly', s => s.get(k))
+const idbSet = (k: string, v: unknown) => tx('readwrite', s => (v === null ? s.delete(k) : s.put(v, k)))
+
+// Keys mirrored to the server (functions/api/store) when it exists. Settings stay per-browser.
+const SYNCED = new Set(['wc:library', 'wc:upNext', 'wc:dismissed', 'wc:seasons', 'wc:seasonDismissed', 'wc:visits'])
+/** Server copy as { v }, or undefined when there is no server store (local dev, or STORE not bound). */
+async function remoteGet(key: string): Promise<{ v: unknown } | undefined> {
+  try {
+    const r = await fetch(`/api/store/${key}`)
+    return r.ok && r.headers.get('content-type')?.includes('json') ? await r.json() : undefined
+  } catch { return undefined }
+}
+const remotePut = (key: string, v: unknown) => fetch(`/api/store/${key}`, { method: 'PUT', body: JSON.stringify(v) }).then(r => { if (!r.ok) throw new Error(`HTTP ${r.status}`) })
+const hasServer: Record<string, boolean> = {}
+
+/** Server copy first (if there is a server), else IndexedDB, else a pre-IndexedDB localStorage copy, which is moved over and then removed. */
+async function load<T>(key: string): Promise<T | undefined> {
+  const rem = SYNCED.has(key) ? await remoteGet(key) : undefined
+  hasServer[key] = !!rem
+  if (rem && rem.v != null) return rem.v as T
+  const local = await loadLocal<T>(key)
+  if (rem && local !== undefined) await remotePut(key, local) // first run with a server: upload this browser's copy
+  return local
 }
 
-export const KEYS = { library: 'wc:library', upNext: 'wc:upNext', dismissed: 'wc:dismissed', settings: 'wc:settings' }
+async function loadLocal<T>(key: string): Promise<T | undefined> {
+  const v = await idbGet(key)
+  if (v !== undefined) return v as T
+  const s = localStorage.getItem(key)
+  if (s == null) return undefined
+  const old = JSON.parse(s) as T
+  await idbSet(key, old)
+  localStorage.removeItem(key) // only after the IndexedDB write succeeded, so nothing is lost
+  return old
+}
+
+/** useState that persists to IndexedDB, and to the server store for SYNCED keys. `ready` is false until the saved value has loaded. */
+export function useLocal<T>(key: string, initial: T) {
+  const [v, setV] = useState<T>(initial)
+  const [ready, setReady] = useState(false)
+  const loaded = useRef<unknown>(undefined)
+  useEffect(() => {
+    let live = true // a stale load finishing late must not overwrite newer state
+    load<T>(key).then(x => { if (live && x !== undefined) { loaded.current = x; setV(x) } }, e => console.warn(`Could not load ${key}:`, e)).finally(() => { if (live) setReady(true) })
+    return () => { live = false }
+  }, [key])
+  useEffect(() => {
+    if (!ready) return
+    idbSet(key, v).catch(e => { console.warn(`Could not save ${key}:`, e); alert('WatchCue could not save your changes. Export your library from Settings to keep a copy.') })
+    // Skip echoing the value we just loaded back to the server; send only real changes.
+    if (hasServer[key] && v !== loaded.current) remotePut(key, v).catch(e => console.warn(`Could not sync ${key}:`, e))
+    loaded.current = undefined
+  }, [key, v, ready])
+  return [v, setV, ready] as const
+}
+
+export const KEYS = { library: 'wc:library', upNext: 'wc:upNext', dismissed: 'wc:dismissed', settings: 'wc:settings', seasons: 'wc:seasons', seasonDismissed: 'wc:seasonDismissed', visits: 'wc:visits' }

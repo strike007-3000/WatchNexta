@@ -1,0 +1,15 @@
+# Copy to wrangler.toml (gitignored) and fill in your own ids.
+name = "watchcue"
+pages_build_output_dir = "dist"
+compatibility_date = "2026-11-01"
+
+# Optional: one synced copy of your library (functions/api/store). Create with
+#   npx wrangler kv namespace create watchcue-store
+# then uncomment and paste the id into wrangler.toml. Without it the app keeps data in the browser only.
+# [[kv_namespaces]]
+# binding = "STORE"
+# id = "<your namespace id>"
+
+# Workers AI for the hosted "Cloudflare" AI provider (functions/api/ai.ts)
+[ai]
+binding = "AI"

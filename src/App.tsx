@@ -7,13 +7,14 @@ import { AddShow, ImportPanel, SettingsPanel, type Settings } from './components
 import { PosterGrid, type Tile } from './components/PosterGrid'
 import { Sheet } from './components/Sheet'
 import { NO_FILTERS, pass, TasteDNA, type Filters } from './components/TasteDNA'
-import { probeTmdb, tmdbClient, tmdbDetails } from './lib/enrich'
+import { enrichShow, pool, probeTmdb, tmdbClient, tmdbDetails } from './lib/enrich'
+import { due, newSeasons, nextVisits, seasonInfo, seasonLabel, today, type SeasonMap, type Visits } from './lib/seasons'
 import { recommend } from './lib/score'
 import { KEYS, useLocal } from './lib/store'
 import type { Library, Rec, Show } from './lib/types'
 import { rerank } from './services/aiRecommender'
 
-type Tab = 'library' | 'foryou' | 'upnext'
+type Tab = 'library' | 'seasons' | 'foryou' | 'upnext'
 type Open = { kind: 'show'; id: string } | { kind: 'rec'; rec: Rec; from: 'deck' | 'upnext' } | { kind: 'import' | 'add' | 'settings' } | null
 
 const recToShow = (r: Rec): Show => ({ id: `tmdb:${r.tmdbId}`, tmdbId: r.tmdbId, title: r.title, kind: 'series', year: r.year, genres: r.genres, tmdbRating: r.rating, overview: r.overview, poster: r.poster, backdrop: r.backdrop })
@@ -21,8 +22,12 @@ const SORTS = { rating: 'Top rated', year: 'Newest', title: 'A–Z' } as const
 const score = (s: Show) => s.yourRating ?? s.imdbRating ?? s.tmdbRating ?? 0
 
 export default function App() {
-  const [settings, setSettings] = useLocal<Settings>(KEYS.settings, { region: '', ai: { preset: '' } })
-  const [localLib, setLocalLib] = useLocal<Library | null>(KEYS.library, null)
+  const [settings, setSettings, settingsReady] = useLocal<Settings>(KEYS.settings, { region: '', ai: { preset: '' } })
+  const [localLib, setLocalLib, libReady] = useLocal<Library | null>(KEYS.library, null)
+  const [seasonMap, setSeasonMap, seasonsReady] = useLocal<SeasonMap>(KEYS.seasons, {})
+  const [seasonHidden, setSeasonHidden] = useLocal<string[]>(KEYS.seasonDismissed, [])
+  const [visits, setVisits, visitsReady] = useLocal<Visits>(KEYS.visits, {})
+  useEffect(() => { if (visitsReady) setVisits(v => nextVisits(v, today())) }, [visitsReady]) // eslint-disable-line react-hooks/exhaustive-deps
   const [upNext, setUpNext] = useLocal<Rec[]>(KEYS.upNext, [])
   const [dismissed, setDismissed] = useLocal<number[]>(KEYS.dismissed, [])
   const [siteLib, setSiteLib] = useState<Library | null>(null)
@@ -57,6 +62,15 @@ export default function App() {
     saveShows([s, ...shows.filter(x => x.id !== s.id && (!s.tmdbId || x.tmdbId !== s.tmdbId))])
     if (s.tmdbId) setUpNext(u => u.filter(x => x.tmdbId !== s.tmdbId))
   }
+  // Looks up TMDB ids for shows imported without one (e.g. via TVmaze), so they get recommendations and season checks.
+  const rematch = async () => {
+    const missing = shows.filter(s => !s.tmdbId && s.imdbId)
+    const genreMap = tmdb && await probeTmdb(tmdb)
+    if (!tmdb || !genreMap || !missing.length) return { found: 0, of: missing.length }
+    const got = new Map((await pool(missing, 4, s => enrichShow(s, { tmdb, genreMap, region }))).filter(s => s.tmdbId).map(s => [s.id, s]))
+    if (got.size) setLocalLib(l => l && { ...l, shows: l.shows.map(s => got.get(s.id) ?? s) })
+    return { found: got.size, of: missing.length }
+  }
   const watched = async (r: Rec) => {
     let s = recToShow(r)
     if (tmdb) try { const d = await tmdbDetails(tmdb, r.tmdbId, s, (await probeTmdb(tmdb)) ?? {}, region); s = { ...d, id: d.imdbId ?? d.id } } catch { /* keep the basic copy */ }
@@ -74,6 +88,22 @@ export default function App() {
     const pos = new Map(aiOrder.map((id, i) => [id, i]))
     return [...r].sort((a, b) => (pos.get(a.tmdbId) ?? 1e3) - (pos.get(b.tmdbId) ?? 1e3))
   }, [shows, dismissed, upNext, aiOrder])
+
+  // Once a day per show, ask TMDB for its next season. Runs in the background; failures just retry tomorrow's check.
+  useEffect(() => {
+    if (!tmdb || !seasonsReady) return
+    const ids = due(shows, seasonMap)
+    if (!ids.length) return
+    let live = true
+    pool(ids, 4, id => tmdb(`/tv/${id}`).then(d => [id, seasonInfo(d)] as const, () => null))
+      .then(rs => { if (live) setSeasonMap(m => ({ ...m, ...Object.fromEntries(rs.filter(r => r !== null)) })) })
+    return () => { live = false }
+  }, [tmdb, shows, seasonsReady]) // eslint-disable-line react-hooks/exhaustive-deps -- seasonMap is written here; re-running on it would loop
+  const fresh = useMemo(() => newSeasons(shows, seasonMap, seasonHidden, new Date(), visits.prev), [shows, seasonMap, seasonHidden, visits.prev])
+  // Aired since your last visit: the catch-up for days the app was closed.
+  const away = visits.prev ? fresh.filter(x => x.days < 0 && x.air >= visits.prev!) : []
+  const now = fresh.filter(x => !away.includes(x))
+  const seasonTiles = (xs: typeof fresh): Tile[] => xs.map(x => ({ key: x.show.id, title: x.show.title, poster: x.show.poster, sub: seasonLabel(x) }))
 
   const byId = useMemo(() => new Map(shows.map(s => [s.id, s])), [shows])
   const focused = tab === 'foryou' ? recs[0] : tab === 'upnext' ? upNext.find(u => String(u.tmdbId) === focus) ?? upNext[0] : byId.get(focus ?? '') ?? visible[0]
@@ -115,10 +145,11 @@ export default function App() {
   const libTiles: Tile[] = visible.map(s => ({ key: s.id, title: s.title, year: s.year, poster: s.poster, rating: s.imdbRating ?? s.tmdbRating, mine: s.yourRating, badge: s.kind === 'mini' ? 'Mini' : s.kind === 'special' ? 'Special' : undefined }))
   const upTiles: Tile[] = upNext.map(r => ({ key: String(r.tmdbId), title: r.title, year: r.year, poster: r.poster, rating: r.rating }))
   const openShow = open?.kind === 'show' ? byId.get(open.id) : undefined
+  const openNew = fresh.find(x => x.show.id === openShow?.id)
   // Saved providers belong to the import-time country; drop them so Detail refetches for the current one.
   const openShowHere = useMemo(() => openShow && region !== lib?.region ? { ...openShow, providers: undefined } : openShow, [openShow, region, lib?.region])
 
-  const tabs: [Tab, string, number?][] = [['library', 'Library', shows.length], ['foryou', 'For you'], ['upnext', 'Up next', upNext.length]]
+  const tabs: [Tab, string, number?][] = [['library', 'Library', shows.length], ['seasons', 'New', fresh.length], ['foryou', 'For you'], ['upnext', 'Up next', upNext.length]]
   const icon = (d: string) => <svg width="18" height="18" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d={d} /></svg>
 
   return (
@@ -150,7 +181,7 @@ export default function App() {
       </header>
 
       <main className="mx-auto max-w-[1400px] px-4 pb-32 md:px-8">
-        {loading ? null : !lib ? (
+        {loading || !libReady || !settingsReady ? null : !lib ? (
           <section className="mx-auto grid min-h-[80dvh] max-w-5xl items-center gap-10 py-10 md:grid-cols-[1.1fr_1fr]">
             <div>
               <p className="eyebrow mb-5">Your next series, from your own history</p>
@@ -183,6 +214,18 @@ export default function App() {
             <PosterGrid tiles={libTiles} onFocus={onFocus} onOpen={id => setOpen({ kind: 'show', id })}
               empty={<p className="py-20 text-center text-dim">No shows match these filters. <button className="amb-text underline" onClick={() => setF(NO_FILTERS)}>Reset filters</button></p>} />
           </>
+        ) : tab === 'seasons' ? (
+          <section className="pt-10">
+            <p className="eyebrow mb-4">New seasons</p>
+            <h1 className="display mb-10 text-[clamp(3rem,9vw,4.5rem)]">Back <span className="amb-text">on air.</span></h1>
+            {away.length > 0 && <>
+              <h2 className="eyebrow mb-4">While you were away <span className="text-dim">· since {new Date(visits.prev + 'T00:00').toLocaleDateString(undefined, { month: 'short', day: 'numeric' })}</span></h2>
+              <div className="mb-12"><PosterGrid tiles={seasonTiles(away)} onFocus={onFocus} onOpen={id => setOpen({ kind: 'show', id })} /></div>
+              {now.length > 0 && <h2 className="eyebrow mb-4">Around now</h2>}
+            </>}
+            <PosterGrid tiles={seasonTiles(now)} onFocus={onFocus} onOpen={id => setOpen({ kind: 'show', id })}
+              empty={away.length > 0 ? null : <p className="py-20 text-center text-dim">No new seasons from your library in the past or next two weeks.{!tmdb && ' Season dates need TMDB.'}</p>} />
+          </section>
         ) : tab === 'foryou' ? (
           <section className="grid gap-6 md:grid-cols-[1fr_minmax(0,28rem)] pt-6 md:gap-16 md:pt-10">
             <div className="md:sticky md:top-28 md:self-start">
@@ -226,9 +269,10 @@ export default function App() {
       )}
 
       <Sheet open={!!openShow} onClose={close} label={openShow?.title ?? 'Show'} wide>
-        {openShowHere && <Detail show={openShowHere} tmdb={tmdb} region={region} footer={
+        {openShowHere && <Detail show={openShowHere} tmdb={tmdb} region={region} footer={<div className="flex flex-wrap gap-6">
+          {openNew && <button onClick={() => { setSeasonHidden(h => [...h, `${openNew.show.tmdbId}:${openNew.n}`]); close() }} className="text-sm text-dim underline-offset-4 hover:text-paper hover:underline">Hide from New seasons until S{openNew.n + 1}</button>}
           <button onClick={() => { setRemoved({ show: openShow!, at: shows.indexOf(openShow!) }); saveShows(shows.filter(s => s.id !== openShowHere.id)); close() }} className="text-sm text-dim underline-offset-4 hover:text-cut hover:underline">Remove from library</button>
-        } />}
+        </div>} />}
       </Sheet>
 
       <Sheet open={open?.kind === 'rec'} onClose={close} label={open?.kind === 'rec' ? open.rec.title : 'Show'} wide>
@@ -262,7 +306,7 @@ export default function App() {
         <AddShow tmdb={tmdb} region={region} owned={new Set(shows.flatMap(s => [s.id, `tmdb:${s.tmdbId}`]))} onAdd={s => { addShow(s); setFocus(s.id); close(); setTab('library') }} />
       </Sheet>
       <Sheet open={open?.kind === 'settings'} onClose={close} label="Settings">
-        <SettingsPanel s={{ ...settings, region }} set={setSettings} hasProxy={hasProxy} local={!!localLib}
+        <SettingsPanel s={{ ...settings, region }} set={setSettings} hasProxy={hasProxy} local={!!localLib} onRematch={tmdb && localLib && shows.some(s => !s.tmdbId && s.imdbId) ? rematch : undefined}
           onResetDismissed={() => setDismissed([])} onClear={() => { setLocalLib(null); close() }}
           onExport={() => { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([JSON.stringify(lib, null, 1)], { type: 'application/json' })); a.download = 'watchcue-library.json'; a.click() }} />
       </Sheet>

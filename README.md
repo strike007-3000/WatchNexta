@@ -5,6 +5,7 @@ Import your IMDb history, see your taste laid out, and swipe through series pick
 - **Taste DNA**: a one-line filter bar that opens into rating bars, genre chips (match **All** or **Any**) and a decade scrubber, all filtering your library live.
 - **Ambient cinema**: the page takes on the colour and blurred image of whichever show you're looking at.
 - **Tonight's 10**: a swipe deck of TMDB recommendations dealt ten at a time, each with a match percentage and the shows that led to it. Right saves to Up next, left skips.
+- **New seasons**: a tab of shows in your library with a new season airing in the past or next two weeks, with the air date and where it streams in your country. Seasons that aired since your last visit are grouped under *While you were away*, so nothing is missed while the app is closed. Refreshed from TMDB once a day. Hide one and it stays hidden until its next season.
 - **Undo**: removing a show from your library can be undone for a few seconds.
 - **Bring your own data**: drop any IMDb CSV export into the app. It's parsed in your browser and never uploaded.
 - **Optional AI**: re-rank picks with Gemini, Claude, OpenAI, OpenRouter, a local Ollama/LM Studio model, or Cloudflare Workers AI.
@@ -52,7 +53,8 @@ This writes `public/library.json`, which the app loads on start. Responses are c
 1. **Create the project** (once): `npx wrangler login`, then `npx wrangler pages project create watchcue --production-branch main`.
 2. **Secrets in Infisical** (`prod` env): `TMDB_READ_TOKEN` and `SITE_PASSPHRASE`.
 3. **Sync to Cloudflare**: in Infisical, *Integrations → Secret Syncs → Add → Cloudflare Pages*. Create a Cloudflare app connection with an API token that has **Account → Cloudflare Pages → Edit**, pick project `watchcue`, environment `production`, source env `prod`, path `/`. Enable auto-sync.
-4. **Deploy**: `npm run deploy`.
+4. **Create the database** (needed to keep one library across devices): `cp wrangler.example.toml wrangler.toml` (it's gitignored, so your ids stay out of git), run `npx wrangler kv namespace create watchcue-store`, paste the printed id into the `[[kv_namespaces]]` block in `wrangler.toml` and uncomment it. Then open the deployed site and import your shows; they're saved there. Without this step the app still works, but your library lives only in that browser.
+5. **Deploy**: `npm run deploy`.
 
 Everything is gated by `functions/_middleware.ts`: visitors must enter `SITE_PASSPHRASE` once (30-day cookie). If the secret isn't set the site returns 503, so it never opens by accident. `functions/api/tmdb` proxies TMDB with your token `functions/api/ai.ts` serves Workers AI, and `functions/api/gemini.ts` proxies Gemini with the optional `GEMINI_API_KEY` secret (set it like the others, then pick "Google Gemini (hosted key)" in Settings).
 

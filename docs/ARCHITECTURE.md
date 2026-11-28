@@ -6,7 +6,7 @@ WatchCue is a static Vite + React 19 + TypeScript app with Tailwind v4 and `moti
 
 | Path | What it does |
 |---|---|
-| `src/App.tsx` | App shell: tabs (Library, For you, Up next), header and mobile nav, sheets, filter/sort state, undo toast. |
+| `src/App.tsx` | App shell: tabs (Library, New seasons, For you, Up next), header and mobile nav, sheets, filter/sort state, undo toast. |
 | `src/components/TasteDNA.tsx` | Collapsible filter panel. Re-exports the filter logic from `src/lib/filters.ts`. |
 | `src/components/PosterGrid.tsx` | Poster wall. Hover, focus or scroll-centre sets the ambient show. |
 | `src/components/ForYouDeck.tsx` | Swipe deck dealt in batches of 10, with match % and end card. |
@@ -18,27 +18,31 @@ WatchCue is a static Vite + React 19 + TypeScript app with Tailwind v4 and `moti
 | `src/lib/filters.ts` | `Filters`, `NO_FILTERS`, `pass()` and `bucket()`: plain logic, so `npm test` can cover it. |
 | `src/lib/enrich.ts` | TMDB client, TVmaze fallback, `stripTags`, concurrency `pool`. |
 | `src/lib/score.ts` | `recommend()` scores TMDB candidates by genre affinity and source-show weight; `reasonText()` explains a pick. |
-| `src/lib/store.ts` | `useLocal` localStorage hook and `KEYS`. |
+| `src/lib/seasons.ts` | New-season logic: `seasonInfo()` reads a TMDB `/tv/{id}` response, `due()` picks shows to re-check, `newSeasons()` applies the ±14-day window. |
+| `src/lib/store.ts` | `useLocal` IndexedDB hook (moves old localStorage values over once) and `KEYS`. |
 | `src/services/aiRecommender.ts` | AI provider presets and `rerank()`. Add a provider by adding a preset. |
 | `functions/_middleware.ts` | Passphrase gate (`SITE_PASSPHRASE`) for every route on the deployed site. |
 | `functions/api/tmdb/[[path]].ts` | Pages Function proxying TMDB with `TMDB_READ_TOKEN`. |
+| `functions/api/store/[key].ts` | GET/PUT for the synced keys in the `STORE` KV namespace. Returns 503 when `STORE` isn't bound. |
 | `functions/api/ai.ts` | Pages Function for Workers AI. |
 | `functions/api/gemini.ts` | Pages Function proxying Gemini with `GEMINI_API_KEY`. |
+| `wrangler.example.toml` | Cloudflare config template. Copy to `wrangler.toml` (gitignored) with your own KV id. |
 | `scripts/ingest.ts` | Builds `public/library.json` from `data/*.csv`. |
 
 ## Data flow
 
-1. **Library**: `App` loads `wc:library` from localStorage, else `/library.json`. Imports and edits are saved to localStorage only.
+1. **Library**: `App` loads `wc:library` from IndexedDB, else `/library.json`. Imports and edits are saved in the browser only.
 2. **Filtering**: `pass(show, filters, skip?)` decides visibility. Each control calls it with its own key skipped, so its counts show what selecting that option would give.
 3. **Recommendations**: `recommend(shows, exclude)` returns `Rec[]` sorted by `score`, excluding dismissed and saved shows. An optional AI re-rank reorders them.
 4. **Deck**: `ForYouDeck` latches a batch of 10 ids. Saves and skips shrink the batch; "Deal 10 more" takes the next 10. Match % = `score / topScore * 98`, clamped to 55–98.
-5. **Ambient colour**: the focused show's image goes to `Ambient`, which samples its colour into `--amb`. Use it through the `amb-bg`, `amb-text` and `cue-glow` utilities in `src/index.css`.
+5. **New seasons**: once a day per show, `App` calls TMDB `/tv/{id}` (4 at a time) for shows that are running or ended within the past year, and stores the nearest dated season 2+ in `wc:seasons`. Shows premiering within ±14 days appear in the New seasons tab, sorted by air date, with the first streaming service in your country. Hiding one (from its detail sheet) stores `tmdbId:season`, so the next season shows again. If your previous visit (`wc:visits`) was more than 14 days ago, the past window stretches back to it (max 365 days) and those seasons are grouped under *While you were away* for the rest of that day. Settings → *Re-match shows missing TMDB data* looks up TMDB ids for shows imported via TVmaze.
+6. **Ambient colour**: the focused show's image goes to `Ambient`, which samples its colour into `--amb`. Use it through the `amb-bg`, `amb-text` and `cue-glow` utilities in `src/index.css`.
 
 ## Production build
 
 `import.meta.env.PROD` hides the TMDB token field and key-based AI providers in Settings, and ignores any stored TMDB token. Secrets live in Infisical and sync to Cloudflare Pages.
 
-## Persistence (localStorage)
+## Persistence (IndexedDB `watchcue`, store `kv`)
 
 | Key | Holds |
 |---|---|
@@ -46,6 +50,13 @@ WatchCue is a static Vite + React 19 + TypeScript app with Tailwind v4 and `moti
 | `wc:upNext` | Saved recommendations |
 | `wc:dismissed` | Dismissed TMDB ids |
 | `wc:settings` | Region, TMDB token, AI settings |
+| `wc:seasons` | Per TMDB id: nearest season 2+ number and air date, last air date, when it was checked |
+| `wc:seasonDismissed` | Hidden new seasons as `tmdbId:season` |
+| `wc:visits` | `{ prev, last }` visit days for *While you were away* |
+
+Values saved by older versions in localStorage are copied to IndexedDB on first load, then removed from localStorage.
+
+**Server sync (optional):** when the `STORE` KV namespace is bound, every key except `wc:settings` is also saved there (behind the passphrase gate) and read from there first, so all your devices share one library. The first load with an empty server uploads that browser's copy. Last write wins; there is no merge. Settings never leave the browser because they can hold API keys. KV rather than D1 because D1 caps a value at 2 MB and the library is one value.
 
 ## Design rules
 

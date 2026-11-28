@@ -1,6 +1,6 @@
 export type Kind = 'series' | 'mini' | 'special'
 
-/** A show TMDB recommends; kept small so the whole library fits in localStorage. */
+/** A show TMDB recommends; kept small so the whole library stays small in browser storage. */
 export interface Candidate {
   tmdbId: number
   title: string

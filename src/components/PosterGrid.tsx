@@ -1,7 +1,7 @@
 import { AnimatePresence, motion } from 'motion/react'
 import { useEffect, useRef } from 'react'
 
-export interface Tile { key: string; title: string; year?: number; poster?: string; rating?: number; mine?: number; badge?: string }
+export interface Tile { key: string; title: string; year?: number; poster?: string; rating?: number; mine?: number; badge?: string; sub?: string }
 
 /** Poster wall. Hover/focus (or scrolling a card to the middle on touch) sets the ambient show. */
 export function PosterGrid({ tiles, onFocus, onOpen, empty }: { tiles: Tile[]; onFocus: (key: string) => void; onOpen: (key: string) => void; empty?: React.ReactNode }) {
@@ -36,7 +36,7 @@ export function PosterGrid({ tiles, onFocus, onOpen, empty }: { tiles: Tile[]; o
                 {t.badge && <span className="eyebrow absolute bottom-2 left-2 rounded bg-ink/75 px-1.5 py-0.5 !text-[9px] !text-paper backdrop-blur">{t.badge}</span>}
               </div>
               <p className="mt-2 line-clamp-2 text-[13px] font-medium leading-tight text-paper/90">{t.title}</p>
-              {t.year && <p className="num text-[11px] text-dim">{t.year}</p>}
+              {(t.sub ?? t.year) && <p className={`num text-[11px] ${t.sub ? 'amb-text' : 'text-dim'}`}>{t.sub ?? t.year}</p>}
             </button>
           </motion.li>
         ))}

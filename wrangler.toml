@@ -1,7 +1,0 @@
-name = "watchcue"
-pages_build_output_dir = "dist"
-compatibility_date = "2026-11-01"
-
-# Workers AI for the hosted "Cloudflare" AI provider (functions/api/ai.ts)
-[ai]
-binding = "AI"

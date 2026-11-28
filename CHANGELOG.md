@@ -24,6 +24,10 @@ All notable changes to WatchCue. Newest first.
 - `/api/ai` only accepts Workers AI text model ids (`@cf/...`, `@hf/...`); `/api/ai` and `/api/gemini` return 400 instead of 500 on malformed JSON.
 
 ### Added
+- New seasons tab: season 2+ premieres within ±14 days for shows that are running or ended in the past year, with air date and streaming service, checked against TMDB once a day per show. Each can be hidden until its next season.
+- Optional server copy of your library in Cloudflare KV (`STORE` binding, behind the passphrase), shared across devices. Settings stay in the browser.
+- *While you were away* in the New seasons tab: seasons that aired since your last visit, even if that was more than 14 days ago.
+- Settings → *Re-match shows missing TMDB data* finds TMDB ids for shows imported via TVmaze.
 - For you deck: cards behind the top one fan out, a poster strip (desktop) or dots (mobile) show progress through the batch, and clicking an upcoming poster jumps to it. Respects reduced-motion settings.
 - Hosted Gemini provider: `functions/api/gemini.ts` proxies Gemini with the `GEMINI_API_KEY` Pages secret, so the key never reaches the browser. Pick "Google Gemini (hosted key)" in Settings.
 - The hosted Gemini proxy also accepts Gemma models (`gemma-*`), e.g. `gemma-4-31b-it`.
@@ -31,6 +35,8 @@ All notable changes to WatchCue. Newest first.
 - Passphrase gate for the deployed site (`functions/_middleware.ts`, `SITE_PASSPHRASE` secret).
 
 ### Changed
+- `wrangler.toml` is now gitignored; `wrangler.example.toml` is the template, so KV ids stay out of git.
+- Browser storage moved from localStorage to IndexedDB, removing the ~1,500-show limit. Existing data is moved over on first load. A failed save now shows an alert instead of only a console warning.
 - Library filter logic (`pass`, `bucket`, `Filters`) moved from `TasteDNA.tsx` to `src/lib/filters.ts` so tests can cover it; new tests cover filters, AI reply parsing and multi-CSV merges.
 - Production builds hide the TMDB token field and key-based AI providers in Settings.
 

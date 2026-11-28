@@ -12,9 +12,9 @@ Include what's affected, steps to reproduce, and the impact you expect. You shou
 
 ## How WatchCue is built to stay safe
 
-- **No server-side user data.** Libraries, saved picks and settings live in the browser's localStorage. Nothing is stored server-side.
+- **No server-side user data.** Libraries, saved picks and settings live in the browser's IndexedDB. Nothing is stored server-side unless the deployer binds the optional `STORE` KV namespace; then library data (never settings or keys) is stored there behind the passphrase gate. `functions/api/store` accepts only a fixed list of keys, JSON bodies and values up to 20 MB.
 - **Secrets stay out of the repo.** `TMDB_READ_TOKEN` lives in the environment (or Infisical) and is used only by the `functions/api/tmdb` proxy; `GEMINI_API_KEY` likewise is used only by `functions/api/gemini.ts`. `.env`, `data/`, `public/library.json` and `.cache/` are gitignored.
-- **User-supplied keys (local dev only).** TMDB tokens and AI API keys entered in Settings are stored in localStorage on that device and sent only to the matching provider.
+- **User-supplied keys (local dev only).** TMDB tokens and AI API keys entered in Settings are stored in IndexedDB on that device and sent only to the matching provider.
 - **Content Security Policy.** `public/_headers` limits scripts to the site itself and network calls to the listed APIs plus `http://localhost:*` (any port, so local model servers like Ollama, LM Studio or oMLX work), and sets `nosniff` and a strict referrer policy.
 - **No HTML injection.** Third-party text (TMDB, TVmaze, AI replies) is rendered as React text, never as raw HTML. TVmaze summaries go through `stripTags`.
 - **Code scanning.** GitHub CodeQL runs on `main`.
@@ -25,5 +25,5 @@ The deployed site is gated by `functions/_middleware.ts`: every page, asset (inc
 
 ## Known limits
 
-- localStorage can be read by any script running on the same origin, so keys entered in Settings are only as safe as the device and browser.
+- IndexedDB can be read by any script running on the same origin, so keys entered in Settings are only as safe as the device and browser.
 - The AI re-rank sends your show titles and ratings to whichever provider you choose (see [PRIVACY.md](PRIVACY.md)).
