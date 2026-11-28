@@ -5,7 +5,10 @@
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
     <meta name="theme-color" content="#0d1115" />
     <meta name="description" content="Import your IMDb history, see your taste, and get your next series." />
-    <link rel="icon" href="/favicon.svg" />
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <!-- Posters come from TMDB; open that connection while the app loads. The background also reads it with CORS. -->
+    <link rel="preconnect" href="https://image.tmdb.org" />
+    <link rel="preconnect" href="https://image.tmdb.org" crossorigin />
     <title>WatchNexta</title>
   </head>
   <body>

@@ -73,7 +73,7 @@ export function ImportPanel({ tmdb, region, onDone }: { tmdb: Tmdb | null; regio
         <label onDragOver={e => { e.preventDefault(); setOver(true) }} onDragLeave={() => setOver(false)} onDrop={e => { e.preventDefault(); setOver(false); files(e.dataTransfer.files) }}
           className={`grid min-h-48 cursor-pointer place-items-center rounded-2xl border-2 border-dashed p-6 text-center transition has-[input:focus-visible]:outline-2 has-[input:focus-visible]:outline-offset-3 has-[input:focus-visible]:outline-cue ${over ? 'border-cue bg-cue/10' : 'border-line hover:border-paper/30 hover:bg-paper/5'}`}>
           <input type="file" accept=".csv,text/csv,.json,application/json" multiple className="sr-only" onChange={e => files(e.target.files)} />
-          <span><span className="display block text-3xl">Drop CSV files</span><span className="mt-1 block text-sm text-dim">or tap to choose</span></span>
+          <span><span className="display block text-3xl">Drop your export</span><span className="mt-1 block text-sm text-dim">IMDb CSV or WatchNexta JSON · or tap to choose</span></span>
         </label>
       )}
       {err && <p role="alert" className="text-sm text-cut">{err}</p>}
@@ -208,7 +208,7 @@ export function SettingsPanel({ s, set, hasProxy, onResetDismissed, onExport, on
           <Field label="Model"><input className={`${input} num text-sm`} value={s.ai.model ?? p.model} onChange={e => ai({ model: e.target.value })} /></Field>
           {p.kind === 'openai' && <Field label="Endpoint" hint={p.id === 'ollama' ? 'Start Ollama with OLLAMA_ORIGINS=* so the browser can reach it.' : undefined}><input className={`${input} num text-sm`} value={s.ai.baseUrl ?? p.baseUrl} onChange={e => ai({ baseUrl: e.target.value })} /></Field>}
           <div className="flex items-center gap-3">
-            <Btn disabled={testing} onClick={async () => { setTesting(true); setTest('Testing…'); try { setTest(`Connected: “${(await ask(s.ai, 'Reply with one word.', 'Say ready')).trim().slice(0, 40)}”`) } catch (e) { setTest((e as Error).message) } finally { setTesting(false) } }}>Test connection</Btn>
+            <Btn disabled={testing} onClick={async () => { setTesting(true); setTest('Testing…'); try { setTest(`Connected: “${(await ask(s.ai, 'Reply with one word.', 'Say ready')).trim().slice(0, 40)}”`) } catch (e) { setTest(`Couldn't connect: ${(e as Error).message}. Check the key, model and endpoint.`) } finally { setTesting(false) } }}>Test connection</Btn>
             <span className="text-sm text-dim" role="status">{test}</span>
           </div>
         </>}
@@ -218,7 +218,7 @@ export function SettingsPanel({ s, set, hasProxy, onResetDismissed, onExport, on
         <h3 className="text-lg font-semibold">Your data</h3>
         <div className="flex flex-wrap gap-3">
           <Btn onClick={onExport}>Export library (JSON)</Btn>
-          <Btn onClick={() => { const n = onResetDismissed(); setNote(n ? `Brought back ${n} dismissed ${n === 1 ? 'pick' : 'picks'}.` : 'No dismissed picks to bring back.') }}>Bring back dismissed picks</Btn>
+          <Btn onClick={() => { const n = onResetDismissed(); setNote(n ? `Brought back ${n} ${n === 1 ? 'pick' : 'picks'} you marked Not for me.` : 'No Not for me picks to bring back.') }}>Bring back Not for me picks</Btn>
           {onRematch && <Btn disabled={matching} onClick={async () => { setMatching(true); setRematched('Matching…'); try { const r = await onRematch(); setRematched(r.of ? `Matched ${r.found} of ${r.of} shows` : 'Every show already has TMDB data.') } catch { setRematched('Matching failed. Try again.') } finally { setMatching(false) } }}>Re-match shows missing TMDB data</Btn>}
           {local && <Btn className="!text-cut" onClick={() => (arm ? (setArm(false), onClear()) : setArm(true))}>{arm ? 'Tap again to clear' : 'Clear my library'}</Btn>}
         </div>

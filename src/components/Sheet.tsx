@@ -56,7 +56,7 @@ export function Sheet({ open, onClose, label, children, wide }: { open: boolean;
             className={
               desktop
                 ? `absolute inset-y-0 right-0 flex w-full ${wide ? 'max-w-2xl' : 'max-w-lg'} flex-col overflow-hidden border-l border-line bg-ink-2/95 shadow-2xl backdrop-blur-xl`
-                : 'absolute inset-x-0 bottom-0 flex max-h-[92dvh] flex-col overflow-hidden rounded-t-[28px] border-t border-line bg-ink-2/95 shadow-2xl backdrop-blur-xl'
+                : 'absolute inset-x-0 bottom-0 flex max-h-[92dvh] flex-col overflow-hidden rounded-t-card border-t border-line bg-ink-2/95 shadow-2xl backdrop-blur-xl'
             }
           >
             {!desktop && (

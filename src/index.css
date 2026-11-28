@@ -12,6 +12,7 @@
   --font-display: "Bricolage Grotesque Variable", ui-sans-serif, system-ui, sans-serif;
   --font-sans: "Instrument Sans Variable", ui-sans-serif, system-ui, sans-serif;
   --font-mono: "IBM Plex Mono", ui-monospace, monospace;
+  --radius-card: 28px; /* cards, panels, the deck and the phone drawer */
   --ease-out-quint: cubic-bezier(0.22, 1, 0.36, 1);
 }
 

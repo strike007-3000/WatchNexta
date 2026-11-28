@@ -11,8 +11,8 @@ WatchNexta is a static Vite + React 19 + TypeScript app with Tailwind v4 and `mo
 | `src/components/PosterGrid.tsx` | Poster wall. Hover, focus or scroll-centre sets the ambient show. |
 | `src/components/ForYouDeck.tsx` | Swipe deck dealt in batches of 10, with match % and end card. Exposes its save/skip through an `actions` ref so the details sheet's buttons share the same undo history. |
 | `src/components/DetailSheet.tsx` | Show detail: trailer, ratings, providers. Takes `actions` (top) and `footer` (bottom, for destructive actions). |
-| `src/components/Ambient.tsx` | Blurred backdrop; writes the poster colour to the `--amb` CSS variable. |
-| `src/components/Panels.tsx` | Import, Add show and Settings panels. |
+| `src/components/Ambient.tsx` | Blurred backdrop; writes the poster colour to the `--amb` CSS variable. `App` passes the `w300` TMDB size, since the blur hides any extra detail. |
+| `src/components/Panels.tsx` | Import, Add show and Settings panels. Loaded on first use (`React.lazy` in `App`), so they and the CSV parser stay out of the first download. |
 | `src/components/Profiles.tsx` | `ProfileGate` (runs before `App`: setup, *Who's watching?* picker, PIN entry), `ProfileForm`, DiceBear `Avatar` (`style:seed`, CC0 styles only; a bare seed means Lorelei), `changeProfile`. |
 | `src/components/Sheet.tsx` | Modal sheet as a native `<dialog>` opened with `showModal()` (the browser makes the page inert and contains focus; Esc / back gesture fire `cancel`, which the app turns into an animated close). Each open sheet is a browser history entry: `App` keeps the tab and the open sheet in the hash (`#/<tab>/<show id>`, `/~rec:<tmdb id>`, `/~settings`, `/~import`, `/~add`, `/~addProfile`), so Back closes it and refresh or a link reopens it. |
 | `src/lib/csv.ts` | Parses IMDb CSV exports into `Show`s. |
@@ -34,6 +34,7 @@ WatchNexta is a static Vite + React 19 + TypeScript app with Tailwind v4 and `mo
 | `wrangler.example.toml` | Cloudflare config template. Copy to `wrangler.toml` (gitignored) with your own KV id. |
 | `test/server.test.ts` | Tests for the session cookie and `validShape`. |
 | `scripts/ingest.ts` | Builds `public/library.json` from `data/*.csv`. |
+| `public/favicon.svg`, `public/logo.svg`, `public/logo-light.svg` | The mark (two play arrows, the front one amber) and the horizontal lockup for dark and light backgrounds; the wordmark is outlined Bricolage Grotesque 600, so it needs no font. The header draws the same mark inline in `App`, with the front arrow in the live accent (`fill-cue`). |
 
 ## Data flow
 

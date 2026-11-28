@@ -5,6 +5,13 @@ All notable changes to WatchNexta. Newest first.
 ## 2026-11-28
 
 ### Changed
+- New logo and favicon: two play arrows on a dark tile, the front one amber (*up next*). The header uses it in place of the pulsing dot, with the front arrow taking the focused show's accent. `public/logo.svg` and `public/logo-light.svg` are full lockups for dark and light backgrounds, and the README shows the right one for your theme.
+- Each view sets its own page title (e.g. *Settings · Library · WatchNexta*), and a *Skip to content* link appears on the first Tab.
+- The decade slider announces decades (*1990s*) instead of positions.
+- Clearer wording: the drop zone says it takes an IMDb CSV or a WatchNexta export; *dismissed picks* is now *Not for me picks* everywhere; AI, connection and profile errors say what failed and what to do; the live site no longer suggests adding a TMDB token it has no field for.
+- Faster loads: the blurred background uses a 300px image instead of 1280px, Import / Add a show / Settings load on first use, hashed build files are cached for a year, the TMDB image host is preconnected and the headline font is preloaded.
+- The profile menu uses the browser's native `focusgroup` where available (roles and arrow keys come from the browser), with the app's own keys elsewhere.
+- The 28px corner radius is a design token (`rounded-card`).
 - Sheets are native modal dialogs: the browser handles focus, Esc and the back gesture, and the page no longer jumps sideways when one opens.
 - Every sheet is in the URL now: picks (`#/foryou/~rec:<id>`), Settings, Import, Add a show and Manage profiles reopen on refresh and close on Back.
 - The profile menu stays anchored under the avatar (CSS anchor positioning, with a script fallback that also follows resizes); clicking it no longer pulls focus into the menu, keyboard opening still does.
