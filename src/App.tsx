@@ -79,7 +79,8 @@ export default function App({ me }: { me: PublicProfile | null }) {
   useEffect(() => {
     const p = prevNav.current; prevNav.current = { tab, open }
     const url = `#/${tab}${open?.kind === 'show' ? `/${encodeURIComponent(open.id)}` : ''}`
-    if (!history.state?.sheet && location.hash !== `#/${tab}` && !p.open) history.replaceState(null, '', `#/${tab}`) // a base entry under a linked sheet, so Back closes it
+    if (!location.hash.startsWith('#/')) history.replaceState(null, '', `#/${tab}`) // first load with no hash
+    else if (open && !p.open && !history.state?.sheet && location.hash !== `#/${tab}`) history.replaceState(null, '', `#/${tab}`) // a base entry under a linked sheet, so Back closes it
     if (location.hash === url && !!history.state?.sheet === !!open) return // already there (Back/Forward)
     if (!p.open && open) history.pushState({ sheet: 1 }, '', url)
     else if (p.open && !open) { if (history.state?.sheet) { after.current = url; history.back() } else history.replaceState(null, '', url) }
