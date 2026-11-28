@@ -5,6 +5,7 @@ All notable changes to WatchCue. Newest first.
 ## 2026-11-28
 
 ### Fixed
+- Local model servers on any port (e.g. oMLX on 8008) now work: the CSP allows `http://localhost:*` instead of only Ollama and LM Studio ports.
 - The hosted Gemini proxy retries once with `gemini-3.5-flash-lite` when the chosen model is overloaded (503) or rate-limited (429).
 - AI replies no longer include `<thought>`/`<think>` reasoning blocks (seen with Gemma 4), which broke the connection test text and could break re-ranking.
 

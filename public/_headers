@@ -1,4 +1,4 @@
 /*
-  Content-Security-Policy: default-src 'self'; img-src 'self' data: https://image.tmdb.org https://static.tvmaze.com; frame-src https://www.youtube-nocookie.com; connect-src 'self' https://api.themoviedb.org https://api.tvmaze.com https://generativelanguage.googleapis.com https://api.anthropic.com https://api.openai.com https://openrouter.ai http://localhost:11434 http://localhost:1234; style-src 'self' 'unsafe-inline'; font-src 'self'
+  Content-Security-Policy: default-src 'self'; img-src 'self' data: https://image.tmdb.org https://static.tvmaze.com; frame-src https://www.youtube-nocookie.com; connect-src 'self' https://api.themoviedb.org https://api.tvmaze.com https://generativelanguage.googleapis.com https://api.anthropic.com https://api.openai.com https://openrouter.ai http://localhost:*; style-src 'self' 'unsafe-inline'; font-src 'self'
   Referrer-Policy: strict-origin-when-cross-origin
   X-Content-Type-Options: nosniff
