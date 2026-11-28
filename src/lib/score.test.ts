@@ -84,3 +84,11 @@ test('👍 doubles a show\'s vote; 👎 pushes its picks down and never explains
   assert.equal(statusLabel('Canceled', 1), 'Canceled · 1 season')
   assert.equal(statusLabel('Returning Series', 4), 'Returning · 4 seasons')
 })
+
+test('providersByCountry keeps streaming services per country; whereOnMine inverts it', async () => {
+  const { providersByCountry, whereOnMine } = await import('./enrich.ts')
+  const p = (n: string) => ({ provider_name: n, logo_path: '/x.png' })
+  const w = providersByCountry({ results: { BE: { flatrate: [p('Amazon Prime Video')] }, FR: { flatrate: [p('Netflix')] }, NL: { flatrate: [p('Netflix'), p('Amazon Prime Video')] }, DE: { buy: [p('Apple TV')] } } })
+  assert.deepEqual(Object.keys(w).sort(), ['BE', 'FR', 'NL'], 'buy-only country dropped')
+  assert.deepEqual(whereOnMine(w, ['Netflix']), { Netflix: ['FR', 'NL'] })
+})

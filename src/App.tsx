@@ -5,6 +5,7 @@ import { Detail } from './components/DetailSheet'
 import { ForYouDeck } from './components/ForYouDeck'
 import { AddShow, ImportPanel, SettingsPanel, type Settings } from './components/Panels'
 import { PosterGrid, type Tile } from './components/PosterGrid'
+import { Avatar, changeProfile, ProfileForm, type PublicProfile } from './components/Profiles'
 import { Sheet } from './components/Sheet'
 import { TasteDNA } from './components/TasteDNA'
 import { NO_FILTERS, pass, type Filters } from './lib/filters'
@@ -17,7 +18,7 @@ import type { Candidate, Library, Provider, Rec, RecInfo, Show } from './lib/typ
 import { rerank } from './services/aiRecommender'
 
 type Tab = 'library' | 'seasons' | 'foryou' | 'upnext'
-type Open = { kind: 'show'; id: string } | { kind: 'rec'; rec: Rec; from: 'deck' | 'upnext' } | { kind: 'import' | 'add' | 'settings' } | null
+type Open = { kind: 'show'; id: string } | { kind: 'rec'; rec: Rec; from: 'deck' | 'upnext' } | { kind: 'import' | 'add' | 'settings' | 'addProfile' } | null
 
 const recToShow = (r: Rec): Show => ({ id: `tmdb:${r.tmdbId}`, tmdbId: r.tmdbId, title: r.title, kind: 'series', year: r.year, genres: r.genres, tmdbRating: r.rating, overview: r.overview, poster: r.poster, backdrop: r.backdrop })
 const SORTS = { rating: 'Top rated', year: 'Newest', title: 'A–Z' } as const
@@ -25,7 +26,9 @@ const score = (s: Show) => s.yourRating ?? s.imdbRating ?? s.tmdbRating ?? 0
 const MOODS = ['Short & finished', 'Light & funny', 'Dark thriller', 'Hidden gem']
 const WEEK = 7 * 864e5
 
-export default function App() {
+export default function App({ me }: { me: PublicProfile | null }) {
+  const [menu, setMenu] = useState(false)
+  const [added, setAdded] = useState('')
   const [settings, setSettings, settingsReady] = useLocal<Settings>(KEYS.settings, { region: '', ai: { preset: '' } })
   const [localLib, setLocalLib, libReady] = useLocal<Library | null>(KEYS.library, null)
   const [seasonMap, setSeasonMap, seasonsReady] = useLocal<SeasonMap>(KEYS.seasons, {})
@@ -56,10 +59,11 @@ export default function App() {
 
   useEffect(() => {
     Promise.all([
-      fetch('/library.json', { signal: AbortSignal.timeout(8000) }).then(r => (r.ok ? r.json() : null)).catch(() => null).then(setSiteLib),
+      // The built-in library.json is the owner's; other profiles start empty.
+      (me && !me.owner ? Promise.resolve(null) : fetch('/library.json', { signal: AbortSignal.timeout(8000) }).then(r => (r.ok ? r.json() : null)).catch(() => null)).then(setSiteLib),
       fetch('/api/tmdb/genre/tv/list', { signal: AbortSignal.timeout(8000) }).then(r => setHasProxy(r.ok)).catch(() => {}),
     ]).finally(() => setLoading(false))
-  }, [])
+  }, [me])
 
   const lib = localLib ?? siteLib
   const shows = lib?.shows ?? []
@@ -215,7 +219,22 @@ export default function App() {
           <div className="ml-auto flex items-center gap-1">
             {lib && <button onClick={() => setOpen({ kind: 'add' })} aria-label="Add show" className="flex min-h-11 min-w-11 justify-center items-center gap-2 rounded-full px-3 text-sm text-paper/80 hover:bg-paper/10 hover:text-paper" title="Add a show (/)">{icon('M10 4v12M4 10h12')}<span className="hidden sm:inline">Add show</span></button>}
             {lib && <button onClick={() => setOpen({ kind: 'import' })} aria-label="Import" className="flex min-h-11 min-w-11 justify-center items-center gap-2 rounded-full px-3 text-sm text-paper/80 hover:bg-paper/10 hover:text-paper">{icon('M10 3v10m0 0l-4-4m4 4l4-4M4 16h12')}<span className="hidden sm:inline">Import</span></button>}
-            <button onClick={() => setOpen({ kind: 'settings' })} aria-label="Settings" className="grid size-11 place-items-center rounded-full text-paper/80 hover:bg-paper/10 hover:text-paper">{icon('M4 6h8m4 0h0M4 14h2m4 0h6M14 4v4M8 12v4')}</button>
+            {me ? (
+              <div className="relative">
+                <button onClick={() => setMenu(m => !m)} aria-expanded={menu} aria-haspopup="menu" className="flex min-h-11 items-center gap-2 rounded-full py-1 pl-1 pr-3 text-sm text-paper/85 hover:bg-paper/10 hover:text-paper">
+                  <Avatar seed={me.avatar} size={34} /><span className="hidden max-w-[8rem] truncate sm:inline">{me.name}</span>
+                </button>
+                {menu && <>
+                  <div className="fixed inset-0 z-40" onClick={() => setMenu(false)} aria-hidden />
+                  <div role="menu" onKeyDown={e => e.key === 'Escape' && setMenu(false)} className="absolute right-0 top-full z-50 mt-2 w-52 overflow-hidden rounded-2xl bg-ink-2/95 p-1.5 shadow-2xl ring-1 ring-line backdrop-blur-xl">
+                    <p className="truncate px-3 py-2 text-xs text-dim">Signed in as {me.name}</p>
+                    {[['Settings', () => setOpen({ kind: 'settings' })], ...(me.owner ? [['Add profile', () => setOpen({ kind: 'addProfile' })]] : []), ['Change profile', changeProfile]].map(([label, go]) => (
+                      <button key={label as string} role="menuitem" autoFocus={label === 'Settings'} onClick={() => { setMenu(false); (go as () => void)() }} className="block min-h-11 w-full rounded-xl px-3 text-left text-sm hover:bg-paper/10">{label as string}</button>
+                    ))}
+                  </div>
+                </>}
+              </div>
+            ) : <button onClick={() => setOpen({ kind: 'settings' })} aria-label="Settings" className="grid size-11 place-items-center rounded-full text-paper/80 hover:bg-paper/10 hover:text-paper">{icon('M4 6h8m4 0h0M4 14h2m4 0h6M14 4v4M8 12v4')}</button>}
           </div>
         </div>
       </header>
@@ -320,7 +339,7 @@ export default function App() {
       )}
 
       <Sheet open={!!openShow} onClose={close} label={openShow?.title ?? 'Show'} wide>
-        {openShowHere && <Detail show={openShowHere} tmdb={tmdb} region={region} more={moreLike} onMore={openCandidate} actions={<div className="space-y-4">
+        {openShowHere && <Detail services={settings.services} show={openShowHere} tmdb={tmdb} region={region} more={moreLike} onMore={openCandidate} actions={<div className="space-y-4">
           {openNew && <div className="flex flex-wrap items-center gap-3">
             <button onClick={() => { setSeasonHidden(h => [...h, `${openNew.show.tmdbId}:${openNew.n}`]); close() }} className="min-h-11 rounded-full amb-bg px-5 text-sm font-medium text-ink">
               {openNew.days <= 0 ? `I've watched S${openNew.n}` : `Skip S${openNew.n}`}
@@ -338,7 +357,7 @@ export default function App() {
       </Sheet>
 
       <Sheet open={open?.kind === 'rec'} onClose={close} label={open?.kind === 'rec' ? open.rec.title : 'Show'} wide>
-        {open?.kind === 'rec' && <Detail show={recToShow(open.rec)} tmdb={tmdb} region={region} why={open.from === 'deck' ? aiWhy[open.rec.tmdbId] : undefined} actions={
+        {open?.kind === 'rec' && <Detail services={settings.services} show={recToShow(open.rec)} tmdb={tmdb} region={region} why={open.from === 'deck' ? aiWhy[open.rec.tmdbId] : undefined} actions={
           <div className="flex flex-wrap gap-3">
             {open.from === 'deck' ? <>
               <button onClick={() => { save(open.rec); close() }} className="min-h-11 rounded-full amb-bg px-5 text-sm font-medium text-ink">Save to Up next</button>
@@ -367,8 +386,14 @@ export default function App() {
       <Sheet open={open?.kind === 'add'} onClose={close} label="Add a show">
         <AddShow tmdb={tmdb} region={region} owned={new Set(shows.flatMap(s => [s.id, `tmdb:${s.tmdbId}`]))} onAdd={s => { addShow(s); setFocus(s.id); close(); setTab('library') }} />
       </Sheet>
+      <Sheet open={open?.kind === 'addProfile'} onClose={() => { close(); setAdded('') }} label="Add a profile">
+        <div className="px-5 pb-10 pt-5 md:px-8">
+          {added ? <div className="space-y-4"><h2 className="display text-4xl">Added {added}</h2><p className="text-sm text-dim">They can pick their profile from Change profile and open it with their PIN.</p></div>
+            : <ProfileForm onDone={p => setAdded(p.name)} />}
+        </div>
+      </Sheet>
       <Sheet open={open?.kind === 'settings'} onClose={close} label="Settings">
-        <SettingsPanel providerNames={[...new Set([...shows.flatMap(s => providersIn(s, region, lib?.region) ?? []), ...Object.values(recInfo).filter(i => i.r === region).flatMap(i => i.p)].map(p => p.name))].sort()} s={{ ...settings, region }} set={setSettings} hasProxy={hasProxy} local={!!localLib} onRematch={tmdb ? rematch : undefined}
+        <SettingsPanel owner={!me || !!me.owner} providerNames={[...new Set([...shows.flatMap(s => providersIn(s, region, lib?.region) ?? []), ...Object.values(recInfo).filter(i => i.r === region).flatMap(i => i.p)].map(p => p.name))].sort()} s={{ ...settings, region }} set={setSettings} hasProxy={hasProxy} local={!!localLib} onRematch={tmdb ? rematch : undefined}
           onResetDismissed={() => setDismissed([])} onClear={() => { setLocalLib(null); close() }}
           onExport={() => { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([JSON.stringify(lib, null, 1)], { type: 'application/json' })); a.download = 'watchcue-library.json'; a.click() }} />
       </Sheet>

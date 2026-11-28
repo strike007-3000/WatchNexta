@@ -8,7 +8,7 @@ WatchCue is an open-source app that runs in your browser. It has no accounts, no
 
 Everything you import or create is stored in your browser's **IndexedDB** (older versions used localStorage and are moved over automatically). That includes your library (from IMDb CSV files), Up next list, dismissed picks, cached season dates for your shows, cached status and streaming services for recommended shows, your chosen streaming services, region, TMDB token and AI settings or keys. CSV files are parsed in the browser and never uploaded.
 
-**Self-hosted sync (optional).** If whoever runs the site binds a Cloudflare KV namespace (`STORE`), your library, Up next, dismissed picks and season data are also saved there, behind the site passphrase, so they're shared across your devices. Settings, tokens and AI keys never leave the browser. Clear my library also removes the server copy.
+**Self-hosted sync (optional).** If whoever runs the site binds a Cloudflare KV namespace (`STORE`), your library, Up next, dismissed picks and season data are also saved there, behind the site passphrase, so they're shared across your devices. Each family profile's data is kept separately, and only that profile (signed in with its PIN) can read it. KV also stores each profile's name, avatar seed and a salted hash of its PIN; the PIN itself is never stored. Settings, tokens and AI keys never leave the browser. Clear my library also removes the server copy.
 
 **Settings → Clear my library** removes your imported library. To delete everything, including keys and saved picks, clear this site's data in your browser.
 
@@ -22,6 +22,7 @@ Everything you import or create is stored in your browser's **IndexedDB** (older
 | [YouTube (privacy-enhanced mode)](https://policies.google.com/privacy) | Video ID | Only when you press **Play trailer** |
 | AI provider you choose (Gemini direct or via `/api/gemini`, Anthropic, OpenAI, OpenRouter, Cloudflare Workers AI) | Your library titles and ratings, your request text, and candidate titles | Only when you press **Re-rank** with AI turned on |
 | Local AI (Ollama, LM Studio) | Same as above | Stays on your machine |
+| [DiceBear](https://www.dicebear.com/legal/privacy-policy/) | A random avatar seed (never your name) | Showing profile avatars |
 
 Each service handles that data under its own privacy policy. Your IP address and browser details reach any service your browser contacts.
 

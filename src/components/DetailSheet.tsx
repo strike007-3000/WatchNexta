@@ -1,6 +1,8 @@
 import { useEffect, useState, type ReactNode } from 'react'
-import { statusLabel, tmdbDetails, type Tmdb } from '../lib/enrich'
-import type { Candidate, Show } from '../lib/types'
+import { providersByCountry, statusLabel, tmdbDetails, whereOnMine, type Tmdb } from '../lib/enrich'
+import type { Candidate, Provider, Show } from '../lib/types'
+
+const countryName = (c: string) => { try { return new Intl.DisplayNames(undefined, { type: 'region' }).of(c) ?? c } catch { return c } }
 
 const Bar = ({ label, value, accent }: { label: string; value?: number; accent?: boolean }) => (
   <div className="grid grid-cols-[5.5rem_1fr_2.5rem] items-center gap-3">
@@ -13,7 +15,7 @@ const Bar = ({ label, value, accent }: { label: string; value?: number; accent?:
 )
 
 /** Everything about one show. Fetches trailer + providers on demand for shows not in the library. */
-export function Detail({ show, tmdb, region, why, actions, footer, more, onMore }: { show: Show; tmdb: Tmdb | null; region: string; why?: string; actions?: ReactNode; footer?: ReactNode; more?: Candidate[]; onMore?: (c: Candidate) => void }) {
+export function Detail({ show, tmdb, region, why, actions, footer, more, onMore, services = [] }: { services?: string[]; show: Show; tmdb: Tmdb | null; region: string; why?: string; actions?: ReactNode; footer?: ReactNode; more?: Candidate[]; onMore?: (c: Candidate) => void }) {
   const [full, setFull] = useState(show)
   const [play, setPlay] = useState(false)
   useEffect(() => {
@@ -23,7 +25,19 @@ export function Detail({ show, tmdb, region, why, actions, footer, more, onMore 
     tmdbDetails(tmdb, show.tmdbId, show, {}, region).then(d => live && setFull(d)).catch(() => {})
     return () => { live = false }
   }, [show, tmdb, region])
+  // Every country's services, fetched when the sheet opens (one small call) and never saved: it would bloat the library.
+  const [world, setWorld] = useState<Record<string, Provider[]> | null>(null)
+  const [country, setCountry] = useState(region)
+  useEffect(() => {
+    setWorld(null); setCountry(region)
+    if (!tmdb || !show.tmdbId) return
+    let live = true
+    tmdb(`/tv/${show.tmdbId}/watch/providers`).then(d => live && setWorld(providersByCountry(d))).catch(() => {})
+    return () => { live = false }
+  }, [show.tmdbId, tmdb, region])
   const s = full
+  const here = country === region ? (world?.[region] ?? s.providers) : world?.[country]
+  const onMine = world ? Object.entries(whereOnMine(world, services)) : []
 
   return (
     <article>
@@ -66,17 +80,34 @@ export function Detail({ show, tmdb, region, why, actions, footer, more, onMore 
           <div className="flex flex-wrap gap-2">{s.genres.map(g => <span key={g} className="rounded-full border border-line px-3 py-1 text-xs text-paper/75">{g}</span>)}</div>
         )}
 
-        <div>
-          <h3 className="eyebrow mb-3">Stream in {region}</h3>
-          {s.providers?.length ? (
+        <div className="space-y-4">
+          <div className="flex flex-wrap items-center gap-2">
+            <h3 className="eyebrow">Stream in</h3>
+            {world && Object.keys(world).length > 0 ? (
+              <select value={country} onChange={e => setCountry(e.target.value)} aria-label="Country" className="min-h-9 rounded-full bg-paper/5 px-3 text-sm ring-1 ring-line focus:outline-none focus:ring-2 focus:ring-cue">
+                {[...new Set([region, ...Object.keys(world)])].map(c => [c, countryName(c)] as const).sort((a, b) => (a[0] === region ? -1 : b[0] === region ? 1 : a[1].localeCompare(b[1])))
+                  .map(([c, n]) => <option key={c} value={c}>{n}{c === region ? ' (you)' : ''}</option>)}
+              </select>
+            ) : <span className="eyebrow">{region}</span>}
+          </div>
+          {here?.length ? (
             <ul className="flex flex-wrap gap-3">
-              {s.providers.map(p => (
-                <li key={p.name} className="flex items-center gap-2 rounded-xl bg-paper/5 py-1.5 pl-1.5 pr-3 text-sm ring-1 ring-line">
+              {here.map(p => (
+                <li key={p.name} className={`flex items-center gap-2 rounded-xl py-1.5 pl-1.5 pr-3 text-sm ring-1 ${services.includes(p.name) ? 'bg-paper/10 ring-cue' : 'bg-paper/5 ring-line'}`}>
                   <img src={p.logo} alt="" className="size-7 rounded-lg" />{p.name}
                 </li>
               ))}
             </ul>
           ) : <p className="text-sm text-dim">{tmdb ? 'Not on a subscription service here.' : 'Add a TMDB token in Settings to see where it streams.'}</p>}
+          {onMine.length > 0 && (
+            <div className="space-y-1 text-sm">
+              <p className="eyebrow !text-[10px]">On your services</p>
+              {onMine.map(([name, cs]) => (
+                <p key={name}><span className="font-medium">{name}</span> <span className="text-dim">in {cs.includes(region) ? `${countryName(region)} and ` : ''}{cs.filter(c => c !== region).map(countryName).sort().slice(0, 6).join(', ')}{cs.length > 7 ? ` +${cs.length - 7} more` : ''}</span></p>
+              ))}
+            </div>
+          )}
+          {world && <p className="text-xs text-dim">Streaming data from <a className="underline underline-offset-2 hover:text-paper" href="https://www.justwatch.com" target="_blank" rel="noreferrer">JustWatch</a>.</p>}
         </div>
 
         <div className="flex gap-4 text-sm text-dim">

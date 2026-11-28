@@ -10,6 +10,8 @@ Import your IMDb history, see your taste laid out, and swipe through series pick
 - **👍 / 👎**: mark a library show *Loved it* (counts double for picks) or *Dropped* (pushes its picks down, no new-season alerts). No ratings needed.
 - **My services**: choose your streaming services in Settings and filter Library, For you and Up next to what you can watch now.
 - **More like this**: each library show's sheet lists similar shows; *Coming later* on the New tab lists premieres further out; cards show status and season count (e.g. *Canceled · 1 season*).
+- **Any country**: a show's sheet lets you switch country to see where it streams, and lists the countries where your own services carry it.
+- **Family profiles**: each person picks their profile and opens it with a PIN; libraries, Up next, votes and settings are separate. Needs the `STORE` KV namespace.
 - **Mood chips**: one-tap AI re-rank prompts when AI picks are on.
 - **Bring your own data**: drop any IMDb CSV export into the app. It's parsed in your browser and added to your library, never replacing it. A WatchCue JSON export restores a library the same way.
 - **Optional AI**: re-rank picks with Gemini, Claude, OpenAI, OpenRouter, a local Ollama/LM Studio model, or Cloudflare Workers AI.
@@ -61,9 +63,11 @@ This writes `public/library.json`, which the app loads on start in local dev. `n
 5. **Fail closed**: in the Cloudflare dashboard, *Workers & Pages → watchcue → Settings → Functions*, set the request limit behaviour to **Fail closed**, so the site stops instead of serving files without the passphrase when the free Functions quota runs out.
 6. **Deploy**: `npm run deploy` (uses the wrangler version pinned in `package.json`).
 
-Everything is gated by `functions/_middleware.ts`: visitors must enter `SITE_PASSPHRASE` once (30-day cookie). If the secret isn't set the site returns 503, so it never opens by accident. `functions/api/tmdb` proxies TMDB with your token `functions/api/ai.ts` serves Workers AI, and `functions/api/gemini.ts` proxies Gemini with the optional `GEMINI_API_KEY` secret (set it like the others, then pick "Google Gemini (hosted key)" in Settings).
+Everything is gated by `functions/_middleware.ts`: visitors must enter `SITE_PASSPHRASE` once (30-day cookie). If the secret isn't set the site returns 503, so it never opens by accident. `functions/api/tmdb` proxies TMDB with your token `functions/api/ai.ts` serves Workers AI, and `functions/api/gemini.ts` proxies Gemini with the optional `GEMINI_API_KEY` secret (set it like the others, then pick "Google Gemini (hosted key)" in Settings; only the owner profile can use it). `functions/api/profiles` handles profiles and PINs.
 
-The production build hides key fields in Settings: TMDB goes through the proxy and AI is limited to Workers AI and local models. Free-tier limits (100k function requests and 10k Workers AI neurons a day) just fail requests when hit; there is no billing.
+**Profiles:** with `STORE` bound, the first visit after this update asks you to create your profile (name, avatar, PIN). It keeps your existing library. Add family members from your avatar menu → Add profile. A forgotten PIN can't be recovered in the app: delete that profile's entry from the `profiles` key in the KV dashboard and add it again (their data stays under `p:<id>:…`).
+
+The production build hides key fields in Settings: TMDB goes through the proxy and AI is limited to Workers AI and local models. Free-tier limits (100k function requests, 10k Workers AI neurons and 1,000 KV writes a day; the default 8B model costs roughly 40–50 neurons per re-rank) just fail requests when hit; there is no billing.
 
 ## Docs
 

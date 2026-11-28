@@ -135,8 +135,8 @@ export function AddShow({ tmdb, region, owned, onAdd }: { tmdb: Tmdb | null; reg
 
 /* ------------------------------------------------------------------ Settings */
 
-export function SettingsPanel({ s, set, hasProxy, onResetDismissed, onExport, onClear, local, onRematch, providerNames = [] }: {
-  providerNames?: string[]; s: Settings; set: (s: Settings) => void; hasProxy: boolean; onResetDismissed: () => void; onExport: () => void; onClear: () => void; local: boolean
+export function SettingsPanel({ s, set, hasProxy, onResetDismissed, onExport, onClear, local, onRematch, providerNames = [], owner = true }: {
+  owner?: boolean; providerNames?: string[]; s: Settings; set: (s: Settings) => void; hasProxy: boolean; onResetDismissed: () => void; onExport: () => void; onClear: () => void; local: boolean
   onRematch?: () => Promise<{ found: number; of: number }>
 }) {
   const [rematched, setRematched] = useState('')
@@ -174,7 +174,7 @@ export function SettingsPanel({ s, set, hasProxy, onResetDismissed, onExport, on
         <Field label="Provider">
           <select className={input} value={s.ai.preset} onChange={e => ai({ preset: e.target.value, model: undefined, baseUrl: undefined, apiKey: undefined /* never send one provider's key to another */ })}>
             <option value="">Off</option>
-            {PRESETS.filter(x => !(import.meta.env.PROD && x.needsKey)).map(x => <option key={x.id} value={x.id}>{x.label}</option>)}
+            {PRESETS.filter(x => !(import.meta.env.PROD && x.needsKey) && (owner || x.id !== 'gemini-hosted')).map(x => <option key={x.id} value={x.id}>{x.label}</option>)}
           </select>
         </Field>
         {s.ai.preset && <>
@@ -201,6 +201,7 @@ export function SettingsPanel({ s, set, hasProxy, onResetDismissed, onExport, on
 
       <footer className="space-y-1 border-t border-line pt-6 text-xs text-dim">
         <p>This product uses the TMDB API but is not endorsed or certified by TMDB.</p>
+        <p>Streaming availability from JustWatch, via TMDB.</p>
         <p>Show data also from TVmaze (CC BY-SA). Not affiliated with IMDb.</p>
       </footer>
     </div>

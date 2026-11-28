@@ -13,6 +13,7 @@ WatchCue is a static Vite + React 19 + TypeScript app with Tailwind v4 and `moti
 | `src/components/DetailSheet.tsx` | Show detail: trailer, ratings, providers. Takes `actions` (top) and `footer` (bottom, for destructive actions). |
 | `src/components/Ambient.tsx` | Blurred backdrop; writes the poster colour to the `--amb` CSS variable. |
 | `src/components/Panels.tsx` | Import, Add show and Settings panels. |
+| `src/components/Profiles.tsx` | `ProfileGate` (runs before `App`: setup, *Who's watching?* picker, PIN entry), `ProfileForm`, DiceBear `Avatar` (`style:seed`, CC0 styles only; a bare seed means Lorelei), `changeProfile`. |
 | `src/components/Sheet.tsx` | Accessible modal sheet, rendered in a portal; the app root is `inert` while it's open and Tab cycles inside it. |
 | `src/lib/csv.ts` | Parses IMDb CSV exports into `Show`s. |
 | `src/lib/filters.ts` | `Filters`, `NO_FILTERS`, `pass()` and `bucket()`: plain logic, so `npm test` can cover it. |
@@ -21,13 +22,15 @@ WatchCue is a static Vite + React 19 + TypeScript app with Tailwind v4 and `moti
 | `src/lib/shape.ts` | `validShape(key, value)`: top-level shape of each saved key, checked by the server before storing and by the browser before using. |
 | `src/lib/score.ts` | `recommend()` scores TMDB candidates by genre affinity and source-show weight (`showWeight`: rating-based, ×2 for 👍, −0.5 for 👎; picks only 👎 shows point to are dropped); `reasonText()` explains a pick. |
 | `src/lib/seasons.ts` | New-season logic: `seasonInfo()` reads a TMDB `/tv/{id}` response, `due()` picks shows to re-check, `newSeasons()` applies the ±14-day window. |
-| `src/lib/store.ts` | `useLocal` IndexedDB hook (moves old localStorage values over once) and `KEYS`. |
+| `src/lib/store.ts` | `useLocal` IndexedDB hook (moves old localStorage values over once) and `KEYS`. `setProfilePrefix` scopes local keys per profile. |
+| `src/server/profiles.ts` | Profile logic shared by Functions and tests: PIN hashing, signed `wc_prof` cookie, `storeKey` (owner keeps original keys, others `p:<id>:<key>`), `isOwner`, `handleProfiles`. |
 | `src/services/aiRecommender.ts` | AI provider presets and `rerank()`. Add a provider by adding a preset. |
 | `functions/_middleware.ts` | Passphrase gate (`SITE_PASSPHRASE`) for every route: signed cookie that expires server-side after 30 days, 10 wrong tries per IP per 15 min (counted in `STORE` as `fail:<ip>`), anti-framing headers on Function responses. |
 | `functions/api/tmdb/[[path]].ts` | Pages Function proxying TMDB with `TMDB_READ_TOKEN`. |
-| `functions/api/store/[key].ts` | GET/PUT for the synced keys in the `STORE` KV namespace. Returns 503 when `STORE` isn't bound. |
+| `functions/api/store/[key].ts` | GET/PUT for the synced keys in the `STORE` KV namespace, under the signed-in profile's key (401 without one once profiles exist). Returns 503 when `STORE` isn't bound. |
+| `functions/api/profiles/[[path]].ts` | Profiles: `GET` list + who's signed in, `POST` create (first = owner, then owner-only, max 8), `POST /unlock` (PIN, 5 tries per profile per 15 min, counted as `pinfail:<id>`), `POST /logout`. |
 | `functions/api/ai.ts` | Pages Function for Workers AI. |
-| `functions/api/gemini.ts` | Pages Function proxying Gemini with `GEMINI_API_KEY`. |
+| `functions/api/gemini.ts` | Pages Function proxying Gemini with `GEMINI_API_KEY`; owner profile only. |
 | `wrangler.example.toml` | Cloudflare config template. Copy to `wrangler.toml` (gitignored) with your own KV id. |
 | `test/server.test.ts` | Tests for the session cookie and `validShape`. |
 | `scripts/ingest.ts` | Builds `public/library.json` from `data/*.csv`. |
@@ -37,7 +40,7 @@ WatchCue is a static Vite + React 19 + TypeScript app with Tailwind v4 and `moti
 1. **Library**: `App` loads `wc:library` from IndexedDB (or the server store), else `/library.json` (local dev only; `npm run deploy` drops it). Imports merge into the library. Library edits go through `saveShows(cur => …)` so slow requests always edit the current library.
 2. **Filtering**: `pass(show, filters, skip?)` decides visibility. Each control calls it with its own key skipped, so its counts show what selecting that option would give.
 3. **Recommendations**: `recommend(shows, exclude)` returns `Rec[]` sorted by `score`, excluding dismissed and saved shows. An optional AI re-rank reorders them.
-4. **Deck**: `ForYouDeck` latches a batch of 10 ids. Saves and skips shrink the batch; "Deal 10 more" takes the next 10. Match % = `score / topScore * 98`, clamped to 55–98. Undo (`Z`) restores the last 5 swipes to the top of the batch. For Up next and the top 10 picks (top 60 while *On my services* is on), `App` fetches `/tv/{id}?append_to_response=watch/providers` and caches status, season count and providers per show in `wc:recInfo` for a week per country; the services filter and card badges read it. A library show's sheet lists its stored `recs` (minus owned and dismissed) as *More like this*.
+4. **Deck**: `ForYouDeck` latches a batch of 10 ids. Saves and skips shrink the batch; "Deal 10 more" takes the next 10. Match % = `score / topScore * 98`, clamped to 55–98. Undo (`Z`) restores the last 5 swipes to the top of the batch. For Up next and the top 10 picks (top 60 while *On my services* is on), `App` fetches `/tv/{id}?append_to_response=watch/providers` and caches status, season count and providers per show in `wc:recInfo` for a week per country; the services filter and card badges read it. Opening any show's sheet also fetches `/tv/{id}/watch/providers` (every country at once) into component state only, never saved, for the country picker and the *On your services* line (`providersByCountry`, `whereOnMine` in `enrich.ts`). A library show's sheet lists its stored `recs` (minus owned and dismissed) as *More like this*.
 5. **New seasons**: once a day per show, `App` calls TMDB `/tv/{id}` (4 at a time) for shows that are running or ended within the past year, and stores every dated season 2+ in `wc:seasons`. A tab left open re-checks when it becomes visible again. For each show, the earliest season premiering within ±14 days that you haven't marked appears in the New seasons tab, sorted by air date, with the first streaming service in your country (only if `providersRegion` matches; older shows fall back to the library's region). Marking it watched or skipped (button at the top of its detail sheet) stores `tmdbId:season`, so the next season shows again. If your previous visit (`wc:visits`) was more than 14 days ago, the past window stretches back to it (max 365 days) and those seasons are grouped under *While you were away* for the rest of that day. Premieres further than 14 days out appear under *Coming later*. Shows marked 👎 (`vote: -1`) are skipped by the daily check and both lists. Settings → *Re-match shows missing TMDB data* looks up TMDB ids for shows imported via TVmaze.
 6. **Ambient colour**: the focused show's image goes to `Ambient`, which samples its colour into `--amb`. Use it through the `amb-bg`, `amb-text` and `cue-glow` utilities in `src/index.css`.
 
@@ -58,9 +61,11 @@ WatchCue is a static Vite + React 19 + TypeScript app with Tailwind v4 and `moti
 | `wc:visits` | `{ prev, last }` visit days for *While you were away* |
 | `wc:recInfo` | Per TMDB id: status, season count, providers, country, fetch time (week-long cache, not synced) |
 
+**Profiles:** `ProfileGate` asks `/api/profiles` who is signed in before `App` mounts. Non-owner profiles use local keys prefixed `p:<id>:` (the owner keeps the originals), and the server stores their synced keys the same way, so nothing mixes. Changing profile clears the `wc_prof` cookie and reloads the page, so no state carries over. Without `/api/profiles` (local dev, no `STORE`) the app runs single-user as before. KV also holds `profiles` (names, avatar seeds, salted PIN hashes).
+
 Values saved by older versions in localStorage are copied to IndexedDB on first load, then removed from localStorage.
 
-**Server sync (optional):** when the `STORE` KV namespace is bound, every key except `wc:settings` and `wc:recInfo` is also saved there (behind the passphrase gate) and read from there first, so all your devices share one library. Uploads are debounced (1.5 s, KV allows about one write per key per second) and retried every 10 s until accepted; a `pending:<key>` flag in IndexedDB marks unsynced changes, and while it's set the local copy wins over the server on load. The server answers `{}` for a key it never held (first run: that browser uploads its copy) and keeps a cleared library as `null`, so other devices see the clear instead of re-uploading. Otherwise last write wins; there is no merge. Settings never leave the browser because they can hold API keys. KV rather than D1 because D1 caps a value at 2 MB and the library is one value.
+**Server sync (optional):** when the `STORE` KV namespace is bound, every key except `wc:settings` and `wc:recInfo` is also saved there (behind the passphrase gate) and read from there first, so all your devices share one library. Uploads are debounced (10 s, flushed when the tab is hidden; keeps a busy family under KV's 1,000 free writes a day) and retried every 10 s until accepted; a `pending:<key>` flag in IndexedDB marks unsynced changes, and while it's set the local copy wins over the server on load. The server answers `{}` for a key it never held (first run: that browser uploads its copy) and keeps a cleared library as `null`, so other devices see the clear instead of re-uploading. Otherwise last write wins; there is no merge. Settings never leave the browser because they can hold API keys. KV rather than D1 because D1 caps a value at 2 MB and the library is one value.
 
 ## Design rules
 

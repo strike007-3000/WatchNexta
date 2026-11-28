@@ -5,13 +5,24 @@ All notable changes to WatchCue. Newest first.
 ## 2026-11-28
 
 ### Added
+- Family profiles (needs the `STORE` KV binding): after the site passphrase, pick who's watching and enter that profile's 4–6 digit PIN. The first profile is the owner and keeps the existing data; only the owner can add profiles (up to 8). Each profile has its own library, Up next, votes, seasons and settings; nothing is shared. The header shows your DiceBear avatar (pick a style: Sketch, Peeps, Lorelei, Blobs or Pixel; only CC0 styles that need no credit) and name, with Settings, Add profile (owner) and Change profile.
 - 👍 Loved it / 👎 Dropped on each library show. 👍 counts double for recommendations; 👎 pushes its picks down and stops new-season alerts for it. Kept when you re-import.
 - Show status and season count (e.g. "Ended · 2 seasons") in the detail sheet and on swipe cards.
 - Undo for swipes in For you: the Undo button or `Z` brings back your last few saves or skips.
 - My services: pick your streaming services in Settings, then use "On my services" in Library, For you and Up next.
 - "More like this" strip in a library show's detail sheet, from TMDB recommendations already stored with the show.
 - "Coming later" on the New tab: confirmed premieres more than two weeks out.
+- Country picker in each show's sheet: see its streaming services in any country, plus where your own services carry it (e.g. "Netflix in Belgium, France"). Data from JustWatch via TMDB, credited in the sheet and Settings.
 - One-tap mood chips (Short & finished, Light & funny, Dark thriller, Hidden gem) for AI re-rank.
+
+### Changed
+- Hosted Workers AI now defaults to `@cf/meta/llama-3.1-8b-instruct-fp8` (about 10× cheaper per re-rank than Llama 3.3 70B) so several profiles fit the free daily allowance.
+- The hosted Gemini key (`/api/gemini`) works only for the owner profile.
+- Synced changes are uploaded after 10 s instead of 1.5 s (and immediately when the tab is hidden), to stay well under KV's 1,000 free writes a day.
+
+### Security
+- Profile PINs are stored only as salted PBKDF2 hashes; 5 wrong PINs lock a profile for 15 minutes. `/api/store` reads the profile from a signed `HttpOnly` cookie (`wc_prof`), so one profile can't read another's data.
+- CSP allows avatar images from `api.dicebear.com`.
 
 ### Fixed
 - Saved values with the wrong shape are rejected by the server and ignored by the browser instead of crashing every synced device.

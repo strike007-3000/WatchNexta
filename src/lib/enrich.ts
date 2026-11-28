@@ -41,9 +41,18 @@ export const toCandidate = (r: any, genreMap: Record<number, string>): Candidate
 })
 
 /** Subscription (or free) services for one country from a TMDB response with watch/providers appended. */
-const providersOf = (d: any, region: string): Provider[] => {
-  const prov = d['watch/providers']?.results?.[region]
-  return (prov?.flatrate ?? prov?.free ?? prov?.ads ?? []).slice(0, 6).map((p: any) => ({ name: p.provider_name, logo: img(p.logo_path, 'w92')! }))
+const servicesIn = (prov: any): Provider[] => (prov?.flatrate ?? prov?.free ?? prov?.ads ?? []).slice(0, 6).map((p: any) => ({ name: p.provider_name, logo: img(p.logo_path, 'w92')! }))
+const providersOf = (d: any, region: string): Provider[] => servicesIn(d['watch/providers']?.results?.[region])
+
+/** Every country's subscription/free services from a TMDB /tv/{id}/watch/providers response. Countries with none are left out. */
+export const providersByCountry = (d: any): Record<string, Provider[]> =>
+  Object.fromEntries(Object.entries(d?.results ?? {}).map(([c, p]) => [c, servicesIn(p)] as const).filter(([, l]) => l.length))
+
+/** For each of your services, the countries it streams the show in: { Netflix: ['BE', 'FR'] }. */
+export function whereOnMine(world: Record<string, Provider[]>, mine: string[]): Record<string, string[]> {
+  const out: Record<string, string[]> = {}
+  for (const [c, l] of Object.entries(world)) for (const p of l) if (mine.includes(p.name)) (out[p.name] ??= []).push(c)
+  return out
 }
 
 export const recInfoOf = (d: any, region: string, now = Date.now()): RecInfo => ({ st: d.status || undefined, n: d.number_of_seasons || undefined, p: providersOf(d, region), r: region, at: now })

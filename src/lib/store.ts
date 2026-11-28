@@ -14,8 +14,11 @@ const tx = <T,>(mode: IDBTransactionMode, fn: (s: IDBObjectStore) => IDBRequest)
   t.oncomplete = () => res(q.result)
   t.onerror = t.onabort = () => rej(t.error)
 }))
-const idbGet = (k: string) => tx<unknown>('readonly', s => s.get(k))
-const idbSet = (k: string, v: unknown) => tx('readwrite', s => (v === null ? s.delete(k) : s.put(v, k)))
+// Per-profile local keys, set once before the app mounts (a profile switch reloads the page). The owner keeps the original keys.
+let prefix = ''
+export const setProfilePrefix = (p: string) => { prefix = p }
+const idbGet = (k: string) => tx<unknown>('readonly', s => s.get(prefix + k))
+const idbSet = (k: string, v: unknown) => tx('readwrite', s => (v === null ? s.delete(prefix + k) : s.put(v, prefix + k)))
 
 // Keys mirrored to the server (functions/api/store) when it exists. Settings stay per-browser.
 const SYNCED = new Set(['wc:library', 'wc:upNext', 'wc:dismissed', 'wc:seasons', 'wc:seasonDismissed', 'wc:visits'])
@@ -33,15 +36,22 @@ const hasServer: Record<string, boolean> = {}
 const PENDING = (key: string) => `pending:${key}`
 const timers: Record<string, ReturnType<typeof setTimeout>> = {}
 const version: Record<string, number> = {}
-/** Debounced upload (KV allows ~1 write per key per second). Retries every 10 s until the server accepts it. */
-function scheduleSync(key: string, v: unknown, delay = 1500) {
+const queued: Record<string, () => void> = {}
+/** Debounced upload: 10 s batches swipes into one KV write (the free plan allows 1,000 writes a day). Retries every 10 s until the server accepts it. */
+function scheduleSync(key: string, v: unknown, delay = 10_000) {
   clearTimeout(timers[key])
   const mine = version[key] = (version[key] ?? 0) + 1
-  timers[key] = setTimeout(() => remotePut(key, v).then(
+  const run = () => { delete queued[key]; remotePut(key, v).then(
     () => { if (version[key] === mine) idbSet(PENDING(key), null) }, // a newer change is still queued otherwise
     e => { console.warn(`Could not sync ${key}, retrying:`, e); scheduleSync(key, v, 10_000) },
-  ), delay)
+  ) }
+  queued[key] = run
+  timers[key] = setTimeout(run, delay)
 }
+// Send waiting changes as soon as the tab is hidden. If the page dies first, the pending flag re-uploads them on the next load.
+if (typeof document !== 'undefined') document.addEventListener('visibilitychange', () => {
+  if (document.visibilityState === 'hidden') for (const [k, run] of Object.entries(queued)) { clearTimeout(timers[k]); run() }
+})
 
 /** Local copy (IndexedDB, or a pre-IndexedDB localStorage copy moved over once) unless the server holds a newer one. Unsynced local changes always win. */
 async function load<T>(key: string): Promise<T | undefined> {
@@ -59,6 +69,7 @@ async function load<T>(key: string): Promise<T | undefined> {
 async function loadLocal<T>(key: string): Promise<T | undefined> {
   const v = await idbGet(key)
   if (v !== undefined) return v as T
+  if (prefix) return undefined // old localStorage data is the owner's
   const s = localStorage.getItem(key)
   if (s == null) return undefined
   const old = JSON.parse(s) as T

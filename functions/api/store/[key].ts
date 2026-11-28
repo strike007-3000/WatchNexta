@@ -1,7 +1,8 @@
-// Cloudflare Pages Function: one shared copy of the library in KV, behind the SITE_PASSPHRASE gate in _middleware.ts.
+// Cloudflare Pages Function: one copy of the library per profile in KV, behind the SITE_PASSPHRASE gate in _middleware.ts.
 import { validShape } from '../../../src/lib/shape'
+import { profileFromCookie, readProfiles, storeKey } from '../../../src/server/profiles'
 
-interface Env { STORE?: KVNamespace }
+interface Env { STORE?: KVNamespace; SITE_PASSPHRASE?: string }
 
 // Settings stay per-browser on purpose: they can hold API keys.
 const SYNCED = new Set(['wc:library', 'wc:upNext', 'wc:dismissed', 'wc:seasons', 'wc:seasonDismissed', 'wc:visits'])
@@ -11,8 +12,11 @@ export const onRequest: PagesFunction<Env, 'key'> = async ({ request, env, param
   const key = String(params.key)
   if (!env.STORE) return Response.json({ error: 'STORE binding not set' }, { status: 503 })
   if (!SYNCED.has(key)) return Response.json({ error: 'Unknown key' }, { status: 404 })
+  // Each profile reads and writes only its own copy; which one comes from the signed cookie, never the URL.
+  const kvKey = storeKey(await readProfiles(env.STORE), await profileFromCookie(env.SITE_PASSPHRASE ?? '', request.headers.get('cookie')), key)
+  if (!kvKey) return Response.json({ error: 'Pick a profile first' }, { status: 401 })
   if (request.method === 'GET') {
-    const v = await env.STORE.get(key) // `{}` = never stored; `{"v":null}` = cleared on purpose
+    const v = await env.STORE.get(kvKey) // `{}` = never stored; `{"v":null}` = cleared on purpose
     return new Response(v == null ? '{}' : `{"v":${v}}`, { headers: { 'content-type': 'application/json', 'cache-control': 'no-store' } })
   }
   if (request.method !== 'PUT') return new Response(null, { status: 405 })
@@ -22,6 +26,6 @@ export const onRequest: PagesFunction<Env, 'key'> = async ({ request, env, param
   let v: unknown
   try { v = JSON.parse(body) } catch { return Response.json({ error: 'Not JSON' }, { status: 400 }) }
   if (!validShape(key, v)) return Response.json({ error: 'Wrong shape for this key' }, { status: 422 })
-  await env.STORE.put(key, body) // 'null' is kept, not deleted, so other devices see the clear instead of re-uploading
+  await env.STORE.put(kvKey, body) // 'null' is kept, not deleted, so other devices see the clear instead of re-uploading
   return new Response(null, { status: 204 })
 }
