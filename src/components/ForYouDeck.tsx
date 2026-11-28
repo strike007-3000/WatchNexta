@@ -1,5 +1,5 @@
 import { AnimatePresence, motion, useMotionValue, useTransform, useReducedMotion, animate } from 'motion/react'
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useState, type MutableRefObject } from 'react'
 import { statusLabel } from '../lib/enrich'
 import { reasonText } from '../lib/score'
 import type { Rec, RecInfo } from '../lib/types'
@@ -47,12 +47,13 @@ function Card({ r, why, match, top, depth, info, onSvc, onSave, onDismiss, onOpe
 }
 
 /** Swipe right to save, left to dismiss. Arrow keys and buttons do the same. */
-export function ForYouDeck({ recs, why, info = {}, mine, onSave, onDismiss, onOpen, onUndo }: { recs: Rec[]; why: Record<number, string>; info?: Record<number, RecInfo>; mine?: Set<string>; onSave: Act; onDismiss: Act; onOpen: Act; onUndo: (r: Rec, saved: boolean) => void }) {
+export function ForYouDeck({ recs, why, info = {}, mine, onSave, onDismiss, onOpen, onUndo, actions }: { actions?: MutableRefObject<{ keep: Act; skip: Act } | undefined>; recs: Rec[]; why: Record<number, string>; info?: Record<number, RecInfo>; mine?: Set<string>; onSave: Act; onDismiss: Act; onOpen: Act; onUndo: (r: Rec, saved: boolean) => void }) {
   // One batch of up to 10 ids, latched so saves, skips and AI re-ranks don't refill it mid-batch.
   const [batch, setBatch] = useState<Rec[]>([])
   const [saved, setSaved] = useState(0)
   const [pick, setPick] = useState<number>()
-  const deal = () => { setBatch(recs.slice(0, BATCH)); setSaved(0); setPick(undefined) }
+  const [gen, setGen] = useState(0) // which batch a swipe belonged to, so undoing an older one leaves this batch's count alone
+  const deal = () => { setBatch(recs.slice(0, BATCH)); setSaved(0); setPick(undefined); setGen(g => g + 1) }
   useEffect(() => { if (!batch.length && recs.length) deal() })
   useEffect(() => setUndo([]), [why]) // a re-deal makes old swipes meaningless here
   // A fresh AI answer re-deals, or picks ranked outside the current 10 would never show.
@@ -68,14 +69,16 @@ export function ForYouDeck({ recs, why, info = {}, mine, onSave, onDismiss, onOp
   const stack = left.slice(0, 3)
   const [busy, setBusy] = useState(false)
   // Last few swipes, newest last, so a mis-swipe can be taken back.
-  const [undo, setUndo] = useState<{ r: Rec; saved: boolean }[]>([])
-  const keep: Act = r => { setSaved(n => n + 1); setUndo(u => [...u.slice(-4), { r, saved: true }]); onSave(r) }
-  const skip: Act = r => { setUndo(u => [...u.slice(-4), { r, saved: false }]); onDismiss(r) }
+  const [undo, setUndo] = useState<{ r: Rec; saved: boolean; gen: number }[]>([])
+  const keep: Act = r => { setSaved(n => n + 1); setUndo(u => [...u.slice(-4), { r, saved: true, gen }]); onSave(r) }
+  const skip: Act = r => { setUndo(u => [...u.slice(-4), { r, saved: false, gen }]); onDismiss(r) }
+  if (actions) actions.current = { keep, skip } // the details sheet saves and skips through here, so Undo covers them too
+  useEffect(() => () => { if (actions) actions.current = undefined }, [actions])
   const act = (fn: Act) => { if (!stack[0] || busy) return; setBusy(true); fn(stack[0]); setTimeout(() => setBusy(false), 200) }
   const back = () => {
     const last = undo.at(-1)
     if (!last) return
-    setUndo(u => u.slice(0, -1)); if (last.saved) setSaved(n => n - 1)
+    setUndo(u => u.slice(0, -1)); if (last.saved && last.gen === gen) setSaved(n => n - 1)
     setBatch(b => (b.some(x => x.tmdbId === last.r.tmdbId) ? b : [last.r, ...b])); setPick(last.r.tmdbId) // back on top
     onUndo(last.r, last.saved)
   }

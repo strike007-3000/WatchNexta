@@ -4,7 +4,14 @@ All notable changes to WatchNexta. Newest first.
 
 ## 2026-11-28
 
+### Fixed
+- Synced and imported data is checked record by record (every field the app reads, nested providers, recommendations and seasons), so one malformed show can no longer crash a profile on every device.
+- Dropping JSON exports and IMDb CSVs together imports both; several JSON exports no longer create duplicate shows.
+- Save and Not for me in a For you show's details can now be undone, and undoing a swipe from an earlier batch no longer makes the current batch's saved count go negative.
+- A burst of wrong PINs or passphrases no longer errors when KV rate-limits the failure counter.
+
 ### Removed
+- Unused exports on `useDesktop` and `toCandidate`; the UI now reuses the server's `PublicProfile` type.
 - `CLAUDE.md` is no longer tracked (now in `.gitignore`); it stays as a local file.
 
 ### Security

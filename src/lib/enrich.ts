@@ -28,7 +28,7 @@ export async function probeTmdb(tmdb: Tmdb): Promise<Record<number, string> | nu
   }
 }
 
-export const toCandidate = (r: any, genreMap: Record<number, string>): Candidate => ({
+const toCandidate = (r: any, genreMap: Record<number, string>): Candidate => ({
   tmdbId: r.id,
   title: r.name ?? r.title,
   year: yearOf(r.first_air_date),

@@ -15,13 +15,38 @@ test('session cookie: valid when fresh, rejected when expired, forged or for ano
 
 test('validShape blocks values that would crash the app', () => {
   assert.ok(validShape('wc:library', null))
-  assert.ok(validShape('wc:library', { shows: [{ id: 'tt1' }] }))
-  assert.ok(!validShape('wc:library', { shows: 'x' }))
-  assert.ok(!validShape('wc:upNext', { tmdbId: 1 }))
-  assert.ok(validShape('wc:upNext', [{ tmdbId: 1 }]))
+  const show = { id: 'tt1', title: 'A', kind: 'series', genres: ['Drama'] }
+  assert.ok(validShape('wc:library', { region: 'US', shows: [show] }))
+  assert.ok(validShape('wc:library', { region: 'US', shows: [{ ...show, year: null, extra: 1 }] }), 'null optionals and unknown fields are fine')
+  assert.ok(!validShape('wc:library', { region: 'US', shows: 'x' }))
+  assert.ok(!validShape('wc:library', { region: 'US', shows: [{ id: 'tt1' }] }), 'record missing title, kind, genres')
+  assert.ok(!validShape('wc:library', { region: 'US', shows: [{ ...show, genres: 'Drama' }] }))
+  assert.ok(!validShape('wc:library', { region: 'US', shows: [{ ...show, providers: [{ name: 'N' }] }] }), 'nested records are checked')
+  assert.ok(!validShape('wc:library', { region: 'US', shows: [{ ...show, vote: 2 }] }))
+  assert.ok(validShape('wc:library', { region: 'US', shows: [{ ...show, vote: null }] }), 'null vote = no vote')
+  const rec = { tmdbId: 1, title: 'B', genres: [], score: 1, because: [] }
+  assert.ok(!validShape('wc:upNext', rec))
+  assert.ok(validShape('wc:upNext', [rec]))
+  assert.ok(!validShape('wc:upNext', [{ tmdbId: 1 }]))
+  assert.ok(validShape('wc:seasons', { 5: { s: [[1, '2024-01-01']], at: 1 } }))
+  assert.ok(!validShape('wc:seasons', { 5: { s: [[1]], at: 1 } }))
   assert.ok(!validShape('wc:dismissed', ['1']))
   assert.ok(!validShape('wc:visits', []))
   assert.ok(!validShape('wc:unknown', {}))
+})
+
+test('mergeLibrary folds duplicates within one import and across exports', async () => {
+  const { mergeLibrary } = await import('../src/lib/library.ts')
+  const s = (id: string, extra = {}) => ({ id, title: id, kind: 'series' as const, genres: [], ...extra })
+  const lib = (shows: ReturnType<typeof s>[]) => ({ generatedAt: '', region: 'US', source: 'csv' as const, shows })
+  const a = mergeLibrary(null, lib([s('tt1', { tmdbId: 9, yourRating: 8 }), s('tt2')]))
+  const out = mergeLibrary(a, lib([s('tt1', { tmdbId: 9 }), s('tmdb:9', { tmdbId: 9, title: 'New' })]))
+  assert.equal(out.shows.length, 2, 'same id or TMDB id counts once')
+  assert.equal(out.shows[0].title, 'New', 'newest copy wins')
+  assert.equal(out.shows[0].yourRating, 8, 'rating kept when the newer copy has none')
+  const bridged = mergeLibrary(null, lib([s('tt5', { yourRating: 7 }), s('tmdb:5', { tmdbId: 5 }), s('tt5', { tmdbId: 5 })]))
+  assert.equal(bridged.shows.length, 1, 'a record with both ids folds the two partial copies')
+  assert.equal(bridged.shows[0].yourRating, 7)
 })
 
 test('profiles: owner first, PIN unlock with lockout, each profile sees only its own keys', async () => {

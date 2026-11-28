@@ -16,14 +16,14 @@ The name says what it does: what to watch next, from what you've already watched
 - **Ambient cinema**: the page takes on the colour and blurred image of whichever show you're looking at.
 - **Tonight's 10**: a swipe deck of TMDB recommendations dealt ten at a time, each with a match percentage and the shows that led to it. Right saves to Up next, left skips.
 - **New seasons**: a tab of shows in your library with a new season airing in the past or next two weeks, with the air date and where it streams in your country. Seasons that aired since your last visit are grouped under *While you were away*, so nothing is missed while the app is closed. Refreshed from TMDB once a day. Mark a season watched (or skip an upcoming one) and it stays off the list until the next season.
-- **Undo**: removing a show from your library can be undone for a few seconds; in For you, `Z` or the Undo button takes back your last few swipes.
+- **Undo**: removing a show from your library can be undone for a few seconds; in For you, `Z` or the Undo button takes back your last few saves or skips, including ones made from a show's details.
 - **👍 / 👎**: mark a library show *Loved it* (counts double for picks) or *Dropped* (pushes its picks down, no new-season alerts). No ratings needed.
 - **My services**: choose your streaming services in Settings and filter Library, For you and Up next to what you can watch now.
 - **More like this**: each library show's sheet lists similar shows; *Coming later* on the New tab lists premieres further out; cards show status and season count (e.g. *Canceled · 1 season*).
 - **Any country**: a show's sheet lets you switch country to see where it streams, and lists the countries where your own services carry it.
 - **Family profiles**: each person picks their profile and opens it with a PIN; libraries, Up next, votes and settings are separate. Needs the `STORE` KV namespace.
 - **Mood chips**: one-tap AI re-rank prompts when AI picks are on.
-- **Bring your own data**: drop any IMDb CSV export into the app. It's parsed in your browser and added to your library, never replacing it. A WatchNexta JSON export restores a library the same way.
+- **Bring your own data**: drop any IMDb CSV export into the app. It's parsed in your browser and added to your library, never replacing it. A WatchNexta JSON export restores a library the same way; you can drop JSON and CSV files together, and shows that appear more than once are merged.
 - **Optional AI**: re-rank picks with Gemini, Claude, OpenAI, OpenRouter, a local Ollama/LM Studio model, or Cloudflare Workers AI.
 
 No personal data lives in this repo. `data/`, `public/library.json`, `.env` and `.cache/` are gitignored.

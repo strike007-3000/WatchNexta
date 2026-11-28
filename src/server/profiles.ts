@@ -75,7 +75,8 @@ export async function handleProfiles(request: Request, kv: KV, secret: string, n
     const failKey = `pinfail:${p.id}`, fails = Number((await kv.get(failKey)) ?? 0)
     if (fails >= MAX_FAILS) return json({ error: 'Too many wrong PINs. Try again in 15 minutes.' }, 429)
     if ((await hashPin(pin, p.salt)) !== p.hash) {
-      await kv.put(failKey, String(fails + 1), { expirationTtl: 900 })
+      // shortcut: KV has no atomic increment, so simultaneous tries can undercount; fine for a household, use a Durable Object if that changes.
+      await kv.put(failKey, String(fails + 1), { expirationTtl: 900 }).catch(() => {}) // KV allows ~1 write/s per key; a lost count beats a 500
       return json({ error: `Wrong PIN. ${MAX_FAILS - fails - 1} tries left.` }, 401)
     }
     await kv.delete?.(failKey)

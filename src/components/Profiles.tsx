@@ -1,7 +1,8 @@
 import { useEffect, useState, type ReactNode } from 'react'
 import { setProfilePrefix } from '../lib/store'
 
-export interface PublicProfile { id: string; name: string; avatar: string; owner?: boolean }
+export type { PublicProfile } from '../server/profiles'
+import type { PublicProfile } from '../server/profiles'
 
 // DiceBear styles that need no credit line (CC0). Saved as `style:seed`; a bare seed is an older Lorelei avatar.
 export const STYLES = { notionists: 'Sketch', 'open-peeps': 'Peeps', lorelei: 'Lorelei', thumbs: 'Blobs', 'pixel-art': 'Pixel' } as const

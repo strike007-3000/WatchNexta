@@ -9,7 +9,7 @@ WatchNexta is a static Vite + React 19 + TypeScript app with Tailwind v4 and `mo
 | `src/App.tsx` | App shell: tabs (Library, New seasons, For you, Up next), header and mobile nav, sheets, filter/sort state, undo toast. |
 | `src/components/TasteDNA.tsx` | Collapsible filter panel. Filter logic lives in `src/lib/filters.ts`. |
 | `src/components/PosterGrid.tsx` | Poster wall. Hover, focus or scroll-centre sets the ambient show. |
-| `src/components/ForYouDeck.tsx` | Swipe deck dealt in batches of 10, with match % and end card. |
+| `src/components/ForYouDeck.tsx` | Swipe deck dealt in batches of 10, with match % and end card. Exposes its save/skip through an `actions` ref so the details sheet's buttons share the same undo history. |
 | `src/components/DetailSheet.tsx` | Show detail: trailer, ratings, providers. Takes `actions` (top) and `footer` (bottom, for destructive actions). |
 | `src/components/Ambient.tsx` | Blurred backdrop; writes the poster colour to the `--amb` CSS variable. |
 | `src/components/Panels.tsx` | Import, Add show and Settings panels. |
@@ -18,8 +18,8 @@ WatchNexta is a static Vite + React 19 + TypeScript app with Tailwind v4 and `mo
 | `src/lib/csv.ts` | Parses IMDb CSV exports into `Show`s. |
 | `src/lib/filters.ts` | `Filters`, `NO_FILTERS`, `pass()` and `bucket()`: plain logic, so `npm test` can cover it. |
 | `src/lib/enrich.ts` | TMDB client, TVmaze fallback, `stripTags`, concurrency `pool`. |
-| `src/lib/library.ts` | `mergeLibrary()`: imports add to the library instead of replacing it. |
-| `src/lib/shape.ts` | `validShape(key, value)`: top-level shape of each saved key, checked by the server before storing and by the browser before using. |
+| `src/lib/library.ts` | `mergeLibrary()`: imports add to the library instead of replacing it, folding duplicates (same id or TMDB id) within the import and against the library. |
+| `src/lib/shape.ts` | `validShape(key, value)`: full shape of each saved key (every field the UI reads, nested records included; extra fields and `null` optionals allowed), checked by the server before storing, by the browser before using, and on JSON import (`validLibrary`). |
 | `src/lib/score.ts` | `recommend()` scores TMDB candidates by genre affinity and source-show weight (`showWeight`: rating-based, ×2 for 👍, −0.5 for 👎; picks only 👎 shows point to are dropped); `reasonText()` explains a pick. |
 | `src/lib/seasons.ts` | New-season logic: `seasonInfo()` reads a TMDB `/tv/{id}` response, `due()` picks shows to re-check, `newSeasons()` applies the ±14-day window. |
 | `src/lib/store.ts` | `useLocal` IndexedDB hook (moves old localStorage values over once) and `KEYS`. `setProfilePrefix(prefix, id)` scopes local keys per profile and tags sync writes with the profile id. A value that never loaded is never uploaded, so defaults can't overwrite the server copy. |
