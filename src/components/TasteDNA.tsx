@@ -82,8 +82,8 @@ export function TasteDNA({ shows, f, set, shown }: { shows: Show[]; f: Filters; 
             <div className="relative h-6">
               <div className="absolute inset-x-0 top-1/2 h-1 -translate-y-1/2 rounded-full bg-paper/10" />
               <div className="absolute top-1/2 h-1 -translate-y-1/2 rounded-full amb-bg" style={{ left: `${(di(lo) / (decades.length - 1)) * 100}%`, right: `${100 - (di(hi) / (decades.length - 1)) * 100}%` }} />
-              <input type="range" className="range" aria-label="From decade" min={0} max={decades.length - 1} value={di(lo)} onChange={e => setDec(decades[Math.min(+e.target.value, di(hi))], hi)} />
-              <input type="range" className="range" aria-label="To decade" min={0} max={decades.length - 1} value={di(hi)} onChange={e => { const d = decades[+e.target.value]; setDec(Math.min(d, lo), Math.max(d, lo)) }} />
+              <input type="range" className="range" aria-label="From decade" aria-valuetext={`${lo}s`} min={0} max={decades.length - 1} value={di(lo)} onChange={e => setDec(decades[Math.min(+e.target.value, di(hi))], hi)} />
+              <input type="range" className="range" aria-label="To decade" aria-valuetext={`${hi}s`} min={0} max={decades.length - 1} value={di(hi)} onChange={e => { const d = decades[+e.target.value]; setDec(Math.min(d, lo), Math.max(d, lo)) }} />
             </div>
             <div className="mt-1 flex justify-between">{decades.map(d => <span key={d} className="num text-[11px] text-dim">{String(d).slice(2)}s</span>)}</div>
           </div>

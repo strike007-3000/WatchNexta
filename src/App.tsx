@@ -1,9 +1,9 @@
 import { AnimatePresence, motion } from 'motion/react'
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState, type ComponentProps, type ComponentType } from 'react'
 import { Ambient } from './components/Ambient'
 import { Detail } from './components/DetailSheet'
 import { ForYouDeck } from './components/ForYouDeck'
-import { AddShow, ImportPanel, SettingsPanel, type Settings } from './components/Panels'
+import type { Settings } from './components/Panels'
 import { PosterGrid, type Tile } from './components/PosterGrid'
 import { Avatar, changeProfile, Loading, ProfileForm, ResetPin, type PublicProfile } from './components/Profiles'
 import { Sheet } from './components/Sheet'
@@ -27,6 +27,17 @@ const SORTS = { rating: 'Top rated', year: 'Newest', title: 'A–Z' } as const
 const score = (s: Show) => s.yourRating ?? s.imdbRating ?? s.tmdbRating ?? 0
 const MOODS = ['Short & finished', 'Light & funny', 'Dark thriller', 'Hidden gem']
 const WEEK = 7 * 864e5
+// Native focusgroup gives the profile menu its roles and arrow keys; elsewhere the app adds both itself.
+const FOCUSGROUP = 'focusGroup' in HTMLElement.prototype
+// Import, Add a show and Settings load on first use, keeping them (and the CSV parser) out of the first download.
+type PanelsMod = typeof import('./components/Panels')
+function lazyPanel<K extends 'ImportPanel' | 'AddShow' | 'SettingsPanel'>(k: K) {
+  const L = lazy(() => import('./components/Panels').then(m => ({ default: m[k] as ComponentType<any> })))
+  return (p: ComponentProps<PanelsMod[K]>) => <Suspense fallback={<Loading />}><L {...p} /></Suspense>
+}
+const ImportPanel = lazyPanel('ImportPanel'), AddShow = lazyPanel('AddShow'), SettingsPanel = lazyPanel('SettingsPanel')
+// The ambient background is blurred by 40–70px, so a 300px TMDB image looks the same as the full one at a fraction of the bytes.
+const small = (url?: string) => url?.replace(/\/t\/p\/(w\d+|original)\//, '/t/p/w300/')
 const TABS: Tab[] = ['library', 'seasons', 'foryou', 'upnext']
 const PANELS: Panel[] = ['import', 'add', 'settings', 'addProfile']
 /**
@@ -62,7 +73,7 @@ export default function App({ me }: { me: PublicProfile | null }) {
     const f = (e: Event) => {
       if ((e as ToggleEvent).newState !== 'open') { byPointer.current = false; removeEventListener('resize', place); return }
       place(); addEventListener('resize', place)
-      if (!byPointer.current) m.querySelector<HTMLElement>('[role=menuitem]')?.focus()
+      if (!byPointer.current) m.querySelector<HTMLElement>('button')?.focus()
       byPointer.current = false
     }
     m.addEventListener('toggle', f)
@@ -252,7 +263,7 @@ export default function App({ me }: { me: PublicProfile | null }) {
       const liked = [...shows].filter(s => s.vote !== -1).sort((a, b) => (b.vote ?? 0) - (a.vote ?? 0) || score(b) - score(a)).map(s => s.yourRating ? `${s.title} (${s.yourRating}/10)` : s.vote === 1 ? `${s.title} (loved)` : s.title)
       const picks = await rerank(settings.ai, ask, liked, top.map(r => ({ id: r.tmdbId, title: r.title, genres: r.genres, year: r.year })))
       setAiOrder(picks.map(p => p.id)); setAiWhy(Object.fromEntries(picks.map(p => [p.id, p.why]))); setAiState({})
-    } catch (err) { setAiState({ err: (err as Error).message }) }
+    } catch (err) { setAiState({ err: `Couldn't re-rank with AI right now (${(err as Error).message}). Your normal picks are still here; try again or change the provider in Settings.` }) }
   }
 
   const topGenres = useMemo(() => {
@@ -267,6 +278,13 @@ export default function App({ me }: { me: PublicProfile | null }) {
     const u = upNext.find(x => x.tmdbId === open.id); if (u) return { rec: u, from: 'upnext' as const }
     const r = allRecs.find(x => x.tmdbId === open.id); return r && { rec: r, from: 'deck' as const }
   })() : undefined
+  // Each view gets its own title, so tabs, history and screen readers can tell them apart.
+  useEffect(() => {
+    const names: Record<Tab, string> = { library: 'Library', seasons: 'New seasons', foryou: 'For you', upnext: 'Up next' }
+    const panel: Record<string, string> = { settings: 'Settings', import: 'Import', add: 'Add a show', addProfile: 'Manage profiles' }
+    const sheet = openShow?.title ?? openRec?.rec.title ?? (open && panel[open.kind])
+    document.title = [sheet, lib ? names[tab] : undefined, 'WatchNexta'].filter(Boolean).join(' · ')
+  })
   // A linked pick that's no longer in Up next or the deck: drop it once the library and Up next have loaded.
   useEffect(() => { if (open?.kind === 'recId' && !loading && libReady && upReady && !openRec) setOpen(null) }, [open, openRec, loading, libReady, upReady])
   const openNew = [...fresh, ...later].find(x => x.show.id === openShow?.id) // Coming later cards get Skip too
@@ -287,7 +305,8 @@ export default function App({ me }: { me: PublicProfile | null }) {
 
   return (
     <>
-      <Ambient image={focused?.backdrop ?? focused?.poster} title={focused?.title} />
+      <a href="#main" onClick={e => { e.preventDefault(); document.getElementById('main')?.focus() }} className="sr-only z-50 rounded-full amb-bg px-4 py-2 text-sm font-medium text-ink focus:not-sr-only focus:fixed focus:left-3 focus:top-3 focus:px-4 focus:py-2">Skip to content</a>
+      <Ambient image={small(focused?.backdrop ?? focused?.poster)} title={focused?.title} />
 
       <header className="sticky top-0 z-30 border-b border-line/50 bg-ink/40 backdrop-blur-xl">
         <div className="mx-auto flex h-16 max-w-[1400px] items-center gap-6 px-4 md:px-8">
@@ -311,14 +330,15 @@ export default function App({ me }: { me: PublicProfile | null }) {
             {me ? (
               <div className="relative">
                 <button ref={menuBtn} popoverTarget="profile-menu" aria-haspopup="menu" onPointerDown={() => { byPointer.current = true }}
-                  onKeyDown={e => { if (e.key === 'ArrowDown' && menuRef.current?.matches(':popover-open')) { e.preventDefault(); menuRef.current.querySelector<HTMLElement>('[role=menuitem]')?.focus() } }}
+                  onKeyDown={e => { if (e.key === 'ArrowDown' && menuRef.current?.matches(':popover-open')) { e.preventDefault(); menuRef.current.querySelector<HTMLElement>('button')?.focus() } }}
                   style={{ anchorName: '--profile' } as React.CSSProperties} className="flex min-h-11 items-center gap-2 rounded-full py-1 pl-1 pr-3 text-sm text-paper/85 hover:bg-paper/10 hover:text-paper">
                   <Avatar seed={me.avatar} size={34} /><span className="hidden max-w-[8rem] truncate sm:inline">{me.name}</span>
                 </button>
                 {/* Popover: top layer, light dismiss and Escape built in, focus goes back to the avatar button on close. */}
-                <div ref={menuRef} id="profile-menu" popover="auto" role="menu" aria-label="Profile"
+                <div ref={menuRef} id="profile-menu" popover="auto" role={FOCUSGROUP ? undefined : 'menu'} aria-label="Profile" {...{ focusgroup: 'menu nomemory' }}
                   onKeyDown={e => {
-                    const items = [...e.currentTarget.querySelectorAll<HTMLElement>('[role=menuitem]')], i = items.indexOf(document.activeElement as HTMLElement)
+                    if (FOCUSGROUP) { if (e.key === 'Tab') e.currentTarget.hidePopover(); return } // the browser moves focus and sets the roles
+                    const items = [...e.currentTarget.querySelectorAll<HTMLElement>('button')], i = items.indexOf(document.activeElement as HTMLElement)
                     const to = ({ ArrowDown: i + 1, ArrowUp: i - 1, Home: 0, End: items.length - 1 } as Record<string, number>)[e.key]
                     if (to !== undefined) { e.preventDefault(); items[(to + items.length) % items.length]?.focus() }
                     if (e.key === 'Tab') e.currentTarget.hidePopover()
@@ -326,7 +346,7 @@ export default function App({ me }: { me: PublicProfile | null }) {
                   className="fixed inset-auto m-0 w-52 overflow-hidden rounded-2xl border-0 bg-ink-2/95 p-1.5 text-paper shadow-2xl ring-1 ring-line backdrop-blur-xl">
                   <p className="truncate px-3 py-2 text-xs text-dim">Signed in as {me.name}</p>
                   {[['Settings', () => setOpen({ kind: 'settings' })], ...(me.owner ? [['Manage profiles', () => setOpen({ kind: 'addProfile' })]] : []), ['Change profile', changeProfile]].map(([label, go]) => (
-                    <button key={label as string} role="menuitem" tabIndex={-1} onClick={() => { menuRef.current?.hidePopover(); (go as () => void)() }} className="block min-h-11 w-full rounded-xl px-3 text-left text-sm hover:bg-paper/10 focus-visible:bg-paper/10">{label as string}</button>
+                    <button key={label as string} role={FOCUSGROUP ? undefined : 'menuitem'} tabIndex={-1} onClick={() => { menuRef.current?.hidePopover(); (go as () => void)() }} className="block min-h-11 w-full rounded-xl px-3 text-left text-sm hover:bg-paper/10 focus-visible:bg-paper/10">{label as string}</button>
                   ))}
                 </div>
               </div>
@@ -335,7 +355,7 @@ export default function App({ me }: { me: PublicProfile | null }) {
         </div>
       </header>
 
-      <main className="mx-auto max-w-[1400px] px-4 pb-32 md:px-8">
+      <main id="main" tabIndex={-1} className="mx-auto max-w-[1400px] outline-none px-4 pb-32 md:px-8">
         {loading || !libReady || !settingsReady ? <Loading label="Loading your library…" /> : !lib ? (
           <section className="mx-auto grid min-h-[80dvh] max-w-5xl items-center gap-10 py-10 md:grid-cols-[1.1fr_1fr]">
             <div>
@@ -343,7 +363,7 @@ export default function App({ me }: { me: PublicProfile | null }) {
               <h1 className="display text-[clamp(3.5rem,11vw,8.5rem)]">What you watched<br />picks <span className="amb-text">what's next.</span></h1>
               <p className="mt-6 max-w-md text-lg text-paper/70">Import your IMDb history to see your taste laid out, then swipe through series picked from the shows you already love.</p>
             </div>
-            <div className="rounded-[28px] bg-ink-2/80 ring-1 ring-line backdrop-blur-xl"><ImportPanel tmdb={tmdb} region={region} onDone={l => setLocalLib(l)} /></div>
+            <div className="rounded-card bg-ink-2/80 ring-1 ring-line backdrop-blur-xl"><ImportPanel tmdb={tmdb} region={region} onDone={l => setLocalLib(l)} /></div>
           </section>
         ) : tab === 'library' ? (
           <>
@@ -354,7 +374,7 @@ export default function App({ me }: { me: PublicProfile | null }) {
                 {topGenres.length > 0 && <span className="text-paper/45">Mostly {topGenres.slice(0, -1).join(', ')}{topGenres.length > 1 ? ' & ' : ''}{topGenres.at(-1)}.</span>}
               </h1>
             </section>
-            <div className="mb-6 rounded-[28px] bg-ink-2/55 px-5 py-3 ring-1 ring-line backdrop-blur-xl md:px-8 md:py-4">
+            <div className="mb-6 rounded-card bg-ink-2/55 px-5 py-3 ring-1 ring-line backdrop-blur-xl md:px-8 md:py-4">
               <TasteDNA shows={shows} f={f} set={setF} shown={visible.length} />
             </div>
             <div className="mb-6 flex flex-wrap items-center gap-3">
@@ -393,7 +413,7 @@ export default function App({ me }: { me: PublicProfile | null }) {
               <h1 className="display text-[clamp(3rem,9vw,4.5rem)]">Your next<br className="hidden md:block" /> <span className="amb-text">binge.</span></h1>
               <p className="mt-5 hidden max-w-sm text-paper/70 md:block">Picked from what people who watched your shows went on to watch. Swipe right to save to Up next, left to skip.</p>
               {servicesChip && <div className="mt-5">{servicesChip}</div>}
-              {!recs.length && !tmdb && <p className="mt-4 max-w-sm text-sm text-cue">Recommendations need TMDB. Add a free read access token in Settings, then re-import.</p>}
+              {!recs.length && !tmdb && <p className="mt-4 max-w-sm text-sm text-cue">{import.meta.env.PROD ? "Recommendations can't load right now. Try again in a little while." : 'Recommendations need TMDB. Add a free read access token in Settings, then re-import.'}</p>}
               {settings.ai.preset && (
                 <form onSubmit={runAi} className="mt-8 max-w-sm space-y-3">
                   <label className="eyebrow block" htmlFor="ai">Ask AI for something specific</label>

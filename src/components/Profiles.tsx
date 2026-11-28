@@ -14,7 +14,7 @@ export function avatarUrl(avatar: string) {
 }
 const seeds = () => Array.from({ length: 6 }, () => crypto.randomUUID().slice(0, 8))
 const post = (path: string, body?: object) => fetch(`/api/profiles${path}`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body ?? {}) })
-  .then(async r => { const j = await r.json().catch(() => ({})); if (!r.ok) throw new Error(j.error ?? `HTTP ${r.status}`); return j })
+  .then(async r => { const j = await r.json().catch(() => ({})); if (!r.ok) throw new Error(j.error ?? `Something went wrong on the server (error ${r.status}). Try again.`); return j })
 
 export const Avatar = ({ seed, size = 40 }: { seed: string; size?: number }) => (
   <img src={avatarUrl(seed)} alt="" width={size} height={size} className="shrink-0 rounded-full bg-paper/10" style={{ width: size, height: size }} />

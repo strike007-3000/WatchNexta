@@ -29,7 +29,7 @@ function Card({ r, why, match, top, depth, info, onSvc, onSave, onDismiss, onOpe
       dragSnapToOrigin
       onDragEnd={(_, i) => { if (i.offset.x > 120 || i.velocity.x > 700) fling(1); else if (i.offset.x < -120 || i.velocity.x < -700) fling(-1) }}
     >
-      <motion.article animate={still ? {} : { rotate: depth * (depth % 2 ? 4 : -3), x: depth * (depth % 2 ? 16 : -12) }} transition={{ type: 'spring', damping: 26, stiffness: 260 }} className={`relative h-full overflow-hidden rounded-[28px] bg-ink-2 ring-1 ring-line ${top ? 'cue-glow' : ''}`}>
+      <motion.article animate={still ? {} : { rotate: depth * (depth % 2 ? 4 : -3), x: depth * (depth % 2 ? 16 : -12) }} transition={{ type: 'spring', damping: 26, stiffness: 260 }} className={`relative h-full overflow-hidden rounded-card bg-ink-2 ring-1 ring-line ${top ? 'cue-glow' : ''}`}>
         {(r.backdrop ?? r.poster) && <img src={r.poster ?? r.backdrop} alt="" draggable={false} fetchPriority={top ? 'high' : undefined} className="absolute inset-0 h-full w-full object-cover" />}
         <div className="absolute inset-0 bg-gradient-to-t from-ink from-40% via-ink/85 via-60% to-transparent" />
         <motion.span aria-hidden style={{ opacity: keep }} className="eyebrow absolute left-5 top-5 rotate-[-8deg] rounded-md border-2 border-cue px-2 py-1 !text-sm !text-cue">Up next</motion.span>
@@ -103,7 +103,7 @@ export function ForYouDeck({ recs, why, info = {}, mine, onSave, onDismiss, onOp
   )
 
   if (!stack.length) return (
-    <div className="grid h-[clamp(17rem,calc(100dvh-24rem),34rem)] md:h-[min(560px,64dvh)] place-items-center rounded-[28px] border border-dashed border-line p-8 text-center">
+    <div className="grid h-[clamp(17rem,calc(100dvh-24rem),34rem)] md:h-[min(560px,64dvh)] place-items-center rounded-card border border-dashed border-line p-8 text-center">
       {recs.length ? (
         <div>
           <p className="display text-3xl">That's tonight's {batch.length}</p>
@@ -112,7 +112,7 @@ export function ForYouDeck({ recs, why, info = {}, mine, onSave, onDismiss, onOp
           {undoBtn}
         </div>
       ) : (
-        <div><p className="display text-3xl">That's the whole deck</p><p className="mt-2 text-sm text-dim">{mine?.size ? 'Nothing found on your services yet. Turn off the filter, or wait while services load.' : 'Add more shows to your library, or reset dismissed picks in Settings.'}</p>{undoBtn}</div>
+        <div><p className="display text-3xl">That's the whole deck</p><p className="mt-2 text-sm text-dim">{mine?.size ? 'Nothing found on your services yet. Turn off the filter, or wait while services load.' : 'Add more shows to your library, or bring back Not for me picks in Settings.'}</p>{undoBtn}</div>
       )}
     </div>
   )

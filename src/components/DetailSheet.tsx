@@ -106,7 +106,7 @@ export function Detail({ show, tmdb, region, why, actions, footer, more, onMore,
             </ul>
           ) : failed && !here ? (
             <p role="alert" className="text-sm text-dim">Couldn't load where it streams. <button onClick={() => setRetry(r => r + 1)} className="amb-text underline underline-offset-2">Try again</button></p>
-          ) : <p className="text-sm text-dim">{tmdb ? 'Not on a subscription service here.' : 'Add a TMDB token in Settings to see where it streams.'}</p>}
+          ) : <p className="text-sm text-dim">{tmdb ? 'Not on a subscription service here.' : (import.meta.env.PROD ? "Streaming info isn't available right now." : 'Add a TMDB token in Settings to see where it streams.')}</p>}
           {onMine.length > 0 && (
             <div className="space-y-1 text-sm">
               <p className="eyebrow">On your services</p>
