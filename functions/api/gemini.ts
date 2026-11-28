@@ -6,7 +6,7 @@ export const onRequestPost: PagesFunction<Env> = async ({ request, env }) => {
   if (!env.GEMINI_API_KEY) return Response.json({ error: 'GEMINI_API_KEY not set' }, { status: 503 })
   const { model, messages } = await request.json<{ model?: string; messages: { role: string; content: string }[] }>()
   if (!Array.isArray(messages) || JSON.stringify(messages).length > 40_000) return Response.json({ error: 'Bad request' }, { status: 400 })
-  if (model && !/^gemini-[\w.-]+$/.test(model)) return Response.json({ error: 'Bad model' }, { status: 400 })
+  if (model && !/^gem(ini|ma)-[\w.-]+$/.test(model)) return Response.json({ error: 'Bad model' }, { status: 400 })
   const r = await fetch('https://generativelanguage.googleapis.com/v1beta/openai/chat/completions', {
     method: 'POST',
     headers: { 'content-type': 'application/json', authorization: `Bearer ${env.GEMINI_API_KEY}` },

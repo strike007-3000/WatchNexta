@@ -6,6 +6,7 @@ All notable changes to WatchCue. Newest first.
 
 ### Added
 - Hosted Gemini provider: `functions/api/gemini.ts` proxies Gemini with the `GEMINI_API_KEY` Pages secret, so the key never reaches the browser. Pick "Google Gemini (hosted key)" in Settings.
+- The hosted Gemini proxy also accepts Gemma models (`gemma-*`), e.g. `gemma-4-31b-it`.
 - Cloudflare Pages deployment: `npm run deploy`, Infisical → Cloudflare Pages secret sync steps in the README.
 - Passphrase gate for the deployed site (`functions/_middleware.ts`, `SITE_PASSPHRASE` secret).
 
