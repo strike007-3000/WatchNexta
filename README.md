@@ -50,10 +50,10 @@ This writes `public/library.json`, which the app loads on start. Responses are c
 
 ## Deploy to Cloudflare Pages (free tier)
 
-1. **Create the project** (once): `npx wrangler login`, then `npx wrangler pages project create watchcue --production-branch main`.
+1. **Create the project** (once): `cp wrangler.example.toml wrangler.toml` (gitignored, so your ids stay out of git), `npx wrangler login`, then `npx wrangler pages project create watchcue --production-branch main`.
 2. **Secrets in Infisical** (`prod` env): `TMDB_READ_TOKEN` and `SITE_PASSPHRASE`.
 3. **Sync to Cloudflare**: in Infisical, *Integrations → Secret Syncs → Add → Cloudflare Pages*. Create a Cloudflare app connection with an API token that has **Account → Cloudflare Pages → Edit**, pick project `watchcue`, environment `production`, source env `prod`, path `/`. Enable auto-sync.
-4. **Create the database** (needed to keep one library across devices): `cp wrangler.example.toml wrangler.toml` (it's gitignored, so your ids stay out of git), run `npx wrangler kv namespace create watchcue-store`, paste the printed id into the `[[kv_namespaces]]` block in `wrangler.toml` and uncomment it. Then open the deployed site and import your shows; they're saved there. Without this step the app still works, but your library lives only in that browser.
+4. **Create the database** (needed to keep one library across devices): run `npx wrangler kv namespace create watchcue-store`, paste the printed id into the `[[kv_namespaces]]` block in `wrangler.toml` and uncomment it. Then open the deployed site and import your shows; they're saved there. (If you bundled a `library.json`, it's uploaded the first time you edit, import or re-match.) Without this step the app still works, but your library lives only in that browser.
 5. **Deploy**: `npm run deploy`.
 
 Everything is gated by `functions/_middleware.ts`: visitors must enter `SITE_PASSPHRASE` once (30-day cookie). If the secret isn't set the site returns 503, so it never opens by accident. `functions/api/tmdb` proxies TMDB with your token `functions/api/ai.ts` serves Workers AI, and `functions/api/gemini.ts` proxies Gemini with the optional `GEMINI_API_KEY` secret (set it like the others, then pick "Google Gemini (hosted key)" in Settings).

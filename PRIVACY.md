@@ -16,7 +16,7 @@ Everything you import or create is stored in your browser's **IndexedDB** (older
 
 | Service | Sent | When |
 |---|---|---|
-| [TMDB](https://www.themoviedb.org/privacy-policy) | Show titles or IDs, your region; your token if you entered one | Importing, adding shows, opening details, loading recommendations |
+| [TMDB](https://www.themoviedb.org/privacy-policy) | Show titles or IDs, your region; your token if you entered one | Importing, adding shows, opening details, loading recommendations, and a once-a-day season check per show while the app is open |
 | [TVmaze](https://www.tvmaze.com/site/privacy) | Show titles or IMDb IDs | Fallback when TMDB isn't set up |
 | TMDB / TVmaze image servers | Standard image requests | Showing posters and backdrops |
 | [YouTube (privacy-enhanced mode)](https://policies.google.com/privacy) | Video ID | Only when you press **Play trailer** |
@@ -27,7 +27,7 @@ Each service handles that data under its own privacy policy. Your IP address and
 
 ## Hosted copies
 
-If WatchCue is deployed to Cloudflare Pages, TMDB and Workers AI requests pass through Cloudflare Pages Functions. Cloudflare may log requests under [its privacy policy](https://www.cloudflare.com/privacypolicy/). The functions themselves store nothing. A passphrase cookie (`wc_pass`) is set after you enter the site passphrase; it holds only a hash and is used for nothing else.
+If WatchCue is deployed to Cloudflare Pages, TMDB and Workers AI requests pass through Cloudflare Pages Functions. Cloudflare may log requests under [its privacy policy](https://www.cloudflare.com/privacypolicy/). The functions store nothing, except `/api/store` when the optional `STORE` KV namespace is bound: it keeps your library, Up next, dismissed picks, season data and last-visit date in that site owner's Cloudflare account. A passphrase cookie (`wc_pass`) is set after you enter the site passphrase; it holds only a hash and is used for nothing else.
 
 A deployment that bundles a personal `library.json` makes that library visible to anyone who can reach the site.
 
