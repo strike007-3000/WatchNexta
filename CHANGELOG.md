@@ -5,6 +5,12 @@ All notable changes to WatchNexta. Newest first.
 ## 2026-11-28
 
 ### Fixed
+- Rematching shows with TMDB keeps a 👍/👎 or rating you changed while it ran.
+- *On my services* no longer hides library shows or Up next picks whose services aren't known for your country yet (e.g. after changing country), and matches your service even when TMDB lists it after the first six.
+- Coming later cards can be skipped from their sheet, and the New seasons tab rolls over at midnight in a tab left open (including the "While you were away" group and the daily season check).
+- Screen readers no longer announce the hidden "Up next" / "Not for me" swipe labels.
+
+### Fixed
 - Synced and imported data is checked record by record (every field the app reads, nested providers, recommendations and seasons), so one malformed show can no longer crash a profile on every device.
 - Dropping JSON exports and IMDb CSVs together imports both; several JSON exports no longer create duplicate shows.
 - Save and Not for me in a For you show's details can now be undone, and undoing a swipe from an earlier batch no longer makes the current batch's saved count go negative.
