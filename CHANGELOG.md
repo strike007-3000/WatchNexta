@@ -4,6 +4,15 @@ All notable changes to WatchNexta. Newest first.
 
 ## 2026-11-28
 
+### Fixed
+- Synced and imported data is checked record by record (every field the app reads, nested providers, recommendations and seasons), so one malformed show can no longer crash a profile on every device.
+- Dropping JSON exports and IMDb CSVs together imports both; several JSON exports no longer create duplicate shows.
+- Save and Not for me in a For you show's details can now be undone, and undoing a swipe from an earlier batch no longer makes the current batch's saved count go negative.
+- A burst of wrong PINs or passphrases no longer errors when KV rate-limits the failure counter.
+
+### Removed
+- Unused exports on `useDesktop` and `toCandidate`; the UI now reuses the server's `PublicProfile` type.
+
 ### Security
 - Profile cookies are signed with a new `PROFILE_SECRET` instead of the site passphrase, so knowing the passphrase no longer lets someone open another profile without its PIN. Set `PROFILE_SECRET` in Infisical; everyone re-enters their PIN once.
 - The app stays locked behind a retry screen when the profile service times out or KV fails, instead of opening single-user with the owner's cached library. Corrupt or unreadable `profiles` data now fails closed.

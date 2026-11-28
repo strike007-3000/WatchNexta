@@ -2,7 +2,7 @@ import { AnimatePresence, motion, useDragControls } from 'motion/react'
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 
-export const useDesktop = () => {
+const useDesktop = () => {
   const q = '(min-width: 768px)'
   const [m, setM] = useState(() => matchMedia(q).matches)
   useEffect(() => { const mq = matchMedia(q); const f = () => setM(mq.matches); mq.addEventListener('change', f); return () => mq.removeEventListener('change', f) }, [])

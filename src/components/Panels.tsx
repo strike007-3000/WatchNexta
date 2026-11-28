@@ -1,6 +1,8 @@
 import { useEffect, useRef, useState } from 'react'
 import { parseImdbCsv } from '../lib/csv'
 import { enrichShow, img, pool, probeTmdb, stripTags, tmdbDetails, type Tmdb } from '../lib/enrich'
+import { mergeLibrary } from '../lib/library'
+import { validLibrary } from '../lib/shape'
 import type { Library, Show } from '../lib/types'
 import { ask, PRESETS, presetOf, type AiSettings } from '../services/aiRecommender'
 
@@ -23,21 +25,26 @@ export function ImportPanel({ tmdb, region, onDone }: { tmdb: Tmdb | null; regio
 
   async function run(texts: string[], names: string[] = []) {
     setErr('')
-    // A WatchNexta export (Settings → Export library) restores as-is, no re-fetching.
-    const json = texts.filter((_, i) => names[i]?.endsWith('.json'))
-    if (json.length) {
-      try {
-        const libs = json.map(t => JSON.parse(t) as Library)
-        if (!libs.every(l => Array.isArray(l?.shows) && l.shows.every(s => typeof s?.id === 'string' && typeof s?.title === 'string'))) throw new Error()
-        return onDone({ ...libs[0], shows: libs.flatMap(l => l.shows) })
-      } catch { return setErr('That JSON file is not a WatchNexta library export.') }
+    // WatchNexta exports (Settings → Export library) restore as-is, no re-fetching; CSVs in the same drop are imported too.
+    const isJson = names.map(n => n.endsWith('.json'))
+    let lib: Library | null = null
+    try {
+      for (const t of texts.filter((_, i) => isJson[i])) {
+        const l: unknown = JSON.parse(t)
+        if (!validLibrary(l)) throw new Error()
+        lib = mergeLibrary(lib, l as Library) // also folds duplicates across several exports
+      }
+    } catch { return setErr('That JSON file is not a WatchNexta library export.') }
+    const csv = texts.filter((_, i) => !isJson[i])
+    const shows = csv.length ? parseImdbCsv(csv) : []
+    if (!shows.length) {
+      if (lib) return onDone(lib)
+      return setErr('No TV series found. On IMDb open your list, choose Export, then drop the CSV here. Movies are skipped.')
     }
-    const shows = parseImdbCsv(texts)
-    if (!shows.length) return setErr('No TV series found. On IMDb open your list, choose Export, then drop the CSV here. Movies are skipped.')
     setProgress({ done: 0, total: shows.length })
     const genreMap = tmdb ? await probeTmdb(tmdb) : null
     const out = await pool(shows, genreMap ? 6 : 2, s => enrichShow(s, { tmdb: tmdb ?? undefined, genreMap, region }), done => setProgress({ done, total: shows.length }))
-    onDone({ generatedAt: new Date().toISOString(), region, source: genreMap ? 'tmdb' : 'tvmaze', shows: out })
+    onDone(mergeLibrary(lib, { generatedAt: new Date().toISOString(), region, source: genreMap ? 'tmdb' : 'tvmaze', shows: out }))
     setProgress(null)
   }
   const files = async (fl: FileList | null) => fl?.length && run(await Promise.all([...fl].map(f => f.text())), [...fl].map(f => f.name.toLowerCase()))

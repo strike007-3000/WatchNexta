@@ -51,7 +51,7 @@ export const onRequest: PagesFunction<Env> = async ({ request, env, next }) => {
         'set-cookie': `${COOKIE}=${await issue(env.SITE_PASSPHRASE)}; Path=/; HttpOnly; Secure; SameSite=Strict; Max-Age=${DAYS * 86400}`,
       } })
     }
-    await env.STORE?.put(failKey, String(fails + 1), { expirationTtl: 900 })
+    await env.STORE?.put(failKey, String(fails + 1), { expirationTtl: 900 }).catch(() => {}) // KV write-rate limit: a lost count beats a 500
     return form('Wrong passphrase.')
   }
   return form()

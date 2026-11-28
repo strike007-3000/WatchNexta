@@ -1,5 +1,5 @@
 import { AnimatePresence, motion } from 'motion/react'
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Ambient } from './components/Ambient'
 import { Detail } from './components/DetailSheet'
 import { ForYouDeck } from './components/ForYouDeck'
@@ -159,6 +159,7 @@ export default function App({ me }: { me: PublicProfile | null }) {
     addEventListener('keydown', k); return () => removeEventListener('keydown', k)
   }, [open, visible, lib])
 
+  const deckActions = useRef<{ keep: (r: Rec) => void; skip: (r: Rec) => void }>(undefined)
   const save = (r: Rec) => setUpNext(u => [r, ...u.filter(x => x.tmdbId !== r.tmdbId)])
   const dismiss = (r: Rec) => setDismissed(d => [...new Set([...d, r.tmdbId])])
   const close = useCallback(() => setOpen(null), [])
@@ -313,7 +314,7 @@ export default function App({ me }: { me: PublicProfile | null }) {
                 </form>
               )}
             </div>
-            <ForYouDeck key={String(mineOn)} recs={recs} why={aiWhy} info={recInfo} mine={mineOn ? mine : undefined} onSave={save} onDismiss={dismiss} onOpen={r => setOpen({ kind: 'rec', rec: r, from: 'deck' })}
+            <ForYouDeck key={String(mineOn)} recs={recs} why={aiWhy} info={recInfo} mine={mineOn ? mine : undefined} actions={deckActions} onSave={save} onDismiss={dismiss} onOpen={r => setOpen({ kind: 'rec', rec: r, from: 'deck' })}
               onUndo={(r, saved) => saved ? setUpNext(u => u.filter(x => x.tmdbId !== r.tmdbId)) : setDismissed(d => d.filter(id => id !== r.tmdbId))} />
           </section>
         ) : (
@@ -360,8 +361,8 @@ export default function App({ me }: { me: PublicProfile | null }) {
         {open?.kind === 'rec' && <Detail services={settings.services} show={recToShow(open.rec)} tmdb={tmdb} region={region} why={open.from === 'deck' ? aiWhy[open.rec.tmdbId] : undefined} actions={
           <div className="flex flex-wrap gap-3">
             {open.from === 'deck' ? <>
-              <button onClick={() => { save(open.rec); close() }} className="min-h-11 rounded-full amb-bg px-5 text-sm font-medium text-ink">Save to Up next</button>
-              <button onClick={() => { dismiss(open.rec); close() }} className="min-h-11 rounded-full bg-paper/8 px-5 text-sm ring-1 ring-line hover:text-cut">Not for me</button>
+              <button onClick={() => { (deckActions.current?.keep ?? save)(open.rec); close() }} className="min-h-11 rounded-full amb-bg px-5 text-sm font-medium text-ink">Save to Up next</button>
+              <button onClick={() => { (deckActions.current?.skip ?? dismiss)(open.rec); close() }} className="min-h-11 rounded-full bg-paper/8 px-5 text-sm ring-1 ring-line hover:text-cut">Not for me</button>
             </> : <>
               <button onClick={() => { watched(open.rec); close() }} className="min-h-11 rounded-full amb-bg px-5 text-sm font-medium text-ink">Watched it: add to library</button>
               <button onClick={() => { setUpNext(u => u.filter(x => x.tmdbId !== open.rec.tmdbId)); close() }} className="min-h-11 rounded-full bg-paper/8 px-5 text-sm ring-1 ring-line hover:text-cut">Remove from Up next</button>
