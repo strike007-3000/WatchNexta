@@ -1,4 +1,4 @@
-import { AnimatePresence, motion, useMotionValue, useTransform, animate } from 'motion/react'
+import { AnimatePresence, motion, useMotionValue, useTransform, useReducedMotion, animate } from 'motion/react'
 import { useEffect, useMemo, useState } from 'react'
 import { reasonText } from '../lib/score'
 import type { Rec } from '../lib/types'
@@ -7,26 +7,27 @@ type Act = (r: Rec) => void
 const BATCH = 10
 
 function Card({ r, why, match, top, depth, onSave, onDismiss, onOpen }: { r: Rec; why: string; match: number; top: boolean; depth: number; onSave: Act; onDismiss: Act; onOpen: Act }) {
+  const still = useReducedMotion()
   const x = useMotionValue(0)
   const rot = useTransform(x, [-300, 300], [-14, 14])
   const keep = useTransform(x, [30, 140], [0, 1])
   const skip = useTransform(x, [-140, -30], [1, 0])
 
-  const fling = (dir: 1 | -1) => animate(x, dir * 600, { duration: 0.28 }).then(() => (dir > 0 ? onSave : onDismiss)(r))
+  const fling = (dir: 1 | -1) => still ? (dir > 0 ? onSave : onDismiss)(r) : animate(x, dir * 600, { duration: 0.28 }).then(() => (dir > 0 ? onSave : onDismiss)(r))
 
   return (
     <motion.div
       className="absolute inset-0 touch-pan-y select-none"
-      style={{ x, rotate: rot, zIndex: 10 - depth }}
-      initial={{ scale: 0.9, y: 30, opacity: 0 }}
-      animate={{ scale: 1 - depth * 0.05, y: depth * 18, opacity: depth > 2 ? 0 : 1 }}
+      style={{ x, rotate: still ? 0 : rot, zIndex: 10 - depth }}
+      initial={still ? { opacity: 0 } : { scale: 0.9, y: 30, opacity: 0 }}
+      animate={still ? { opacity: depth ? 0 : 1 } : { scale: 1 - depth * 0.05, y: depth * 18, opacity: depth > 2 ? 0 : 1 }}
       exit={{ opacity: 0, transition: { duration: 0.15 } }}
-      transition={{ type: 'spring', damping: 26, stiffness: 260 }}
+      transition={still ? { duration: 0.15 } : { type: 'spring', damping: 26, stiffness: 260 }}
       drag={top ? 'x' : false}
       dragSnapToOrigin
       onDragEnd={(_, i) => { if (i.offset.x > 120 || i.velocity.x > 700) fling(1); else if (i.offset.x < -120 || i.velocity.x < -700) fling(-1) }}
     >
-      <article className={`relative h-full overflow-hidden rounded-[28px] bg-ink-2 ring-1 ring-line ${top ? 'cue-glow' : ''}`}>
+      <motion.article animate={still ? {} : { rotate: depth * (depth % 2 ? 4 : -3), x: depth * (depth % 2 ? 16 : -12) }} transition={{ type: 'spring', damping: 26, stiffness: 260 }} className={`relative h-full overflow-hidden rounded-[28px] bg-ink-2 ring-1 ring-line ${top ? 'cue-glow' : ''}`}>
         {(r.backdrop ?? r.poster) && <img src={r.poster ?? r.backdrop} alt="" draggable={false} className="absolute inset-0 h-full w-full object-cover" />}
         <div className="absolute inset-0 bg-gradient-to-t from-ink via-ink/70 to-transparent" />
         <motion.span style={{ opacity: keep }} className="eyebrow absolute left-5 top-5 rotate-[-8deg] rounded-md border-2 border-cue px-2 py-1 !text-sm !text-cue">Up next</motion.span>
@@ -38,7 +39,7 @@ function Card({ r, why, match, top, depth, onSave, onDismiss, onOpen }: { r: Rec
           <p className="num text-xs text-paper/70">{[r.year, r.rating && `TMDB ${r.rating.toFixed(1)}`, ...r.genres.slice(0, 3)].filter(Boolean).join('  ·  ')}</p>
           {top && <button onClick={() => onOpen(r)} className="min-h-10 rounded-full bg-paper/10 px-4 text-sm text-paper ring-1 ring-paper/20 backdrop-blur transition hover:bg-paper/20">Details, trailer & where to watch</button>}
         </div>
-      </article>
+      </motion.article>
     </motion.div>
   )
 }
@@ -46,11 +47,17 @@ function Card({ r, why, match, top, depth, onSave, onDismiss, onOpen }: { r: Rec
 /** Swipe right to save, left to dismiss. Arrow keys and buttons do the same. */
 export function ForYouDeck({ recs, why, onSave, onDismiss, onOpen }: { recs: Rec[]; why: Record<number, string>; onSave: Act; onDismiss: Act; onOpen: Act }) {
   // One batch of up to 10 ids, latched so saves, skips and AI re-ranks don't refill it mid-batch.
-  const [batch, setBatch] = useState<number[]>([])
+  const [batch, setBatch] = useState<Rec[]>([])
   const [saved, setSaved] = useState(0)
-  const deal = () => { setBatch(recs.slice(0, BATCH).map(r => r.tmdbId)); setSaved(0) }
+  const [pick, setPick] = useState<number>()
+  const deal = () => { setBatch(recs.slice(0, BATCH)); setSaved(0); setPick(undefined) }
   useEffect(() => { if (!batch.length && recs.length) deal() })
-  const left = useMemo(() => { const b = new Set(batch); return recs.filter(r => b.has(r.tmdbId)) }, [recs, batch])
+  const left = useMemo(() => {
+    const b = new Set(batch.map(r => r.tmdbId)), l = recs.filter(r => b.has(r.tmdbId))
+    const i = l.findIndex(r => r.tmdbId === pick)
+    return i > 0 ? [l[i], ...l.slice(0, i), ...l.slice(i + 1)] : l
+  }, [recs, batch, pick])
+  const open = new Set(left.map(r => r.tmdbId))
   const topScore = useMemo(() => Math.max(0, ...recs.map(r => r.score)), [recs])
   const match = (r: Rec) => Math.round(Math.min(98, Math.max(55, topScore ? (r.score / topScore) * 98 : 55)))
   const stack = left.slice(0, 3)
@@ -98,6 +105,19 @@ export function ForYouDeck({ recs, why, onSave, onDismiss, onOpen }: { recs: Rec
         <button onClick={() => act(keep)} aria-label="Save to Up next" title="Save to Up next (→)" className="grid size-16 place-items-center rounded-full amb-bg text-ink shadow-lg transition hover:brightness-110 active:scale-90">
           <svg width="22" height="22" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round"><path d="M8 3v10M3 8h10" /></svg>
         </button>
+      </div>
+      {/* Desktop: poster strip, click an upcoming one to jump to it. Mobile: dots. */}
+      <ol className="mt-6 hidden justify-center gap-1.5 md:flex" aria-label="This batch">
+        {batch.map(r => {
+          const cur = r.tmdbId === stack[0]?.tmdbId, todo = open.has(r.tmdbId)
+          return <li key={r.tmdbId}><button disabled={!todo || cur} onClick={() => setPick(r.tmdbId)} aria-label={r.title} aria-current={cur || undefined} title={r.title}
+            className={`block h-14 w-10 overflow-hidden rounded-md bg-ink-2 transition ${cur ? 'ring-2 ring-cue' : todo ? 'opacity-70 ring-1 ring-line hover:opacity-100' : 'opacity-20'}`}>
+            {r.poster && <img src={r.poster} alt="" className="h-full w-full object-cover" />}
+          </button></li>
+        })}
+      </ol>
+      <div className="mt-5 flex justify-center gap-1.5 md:hidden" aria-hidden>
+        {batch.map(r => <span key={r.tmdbId} className={`size-1.5 rounded-full ${r.tmdbId === stack[0]?.tmdbId ? 'bg-cue' : open.has(r.tmdbId) ? 'bg-paper/30' : 'bg-paper/10'}`} />)}
       </div>
     </div>
   )
