@@ -23,6 +23,7 @@ test('validShape blocks values that would crash the app', () => {
   assert.ok(!validShape('wc:library', { region: 'US', shows: [{ ...show, genres: 'Drama' }] }))
   assert.ok(!validShape('wc:library', { region: 'US', shows: [{ ...show, providers: [{ name: 'N' }] }] }), 'nested records are checked')
   assert.ok(!validShape('wc:library', { region: 'US', shows: [{ ...show, vote: 2 }] }))
+  assert.ok(validShape('wc:library', { region: 'US', shows: [{ ...show, vote: null }] }), 'null vote = no vote')
   const rec = { tmdbId: 1, title: 'B', genres: [], score: 1, because: [] }
   assert.ok(!validShape('wc:upNext', rec))
   assert.ok(validShape('wc:upNext', [rec]))
@@ -43,6 +44,9 @@ test('mergeLibrary folds duplicates within one import and across exports', async
   assert.equal(out.shows.length, 2, 'same id or TMDB id counts once')
   assert.equal(out.shows[0].title, 'New', 'newest copy wins')
   assert.equal(out.shows[0].yourRating, 8, 'rating kept when the newer copy has none')
+  const bridged = mergeLibrary(null, lib([s('tt5', { yourRating: 7 }), s('tmdb:5', { tmdbId: 5 }), s('tt5', { tmdbId: 5 })]))
+  assert.equal(bridged.shows.length, 1, 'a record with both ids folds the two partial copies')
+  assert.equal(bridged.shows[0].yourRating, 7)
 })
 
 test('profiles: owner first, PIN unlock with lockout, each profile sees only its own keys', async () => {

@@ -16,7 +16,7 @@ const show = rec({
   id: str, imdbId: opt(str), tmdbId: opt(num), title: str, kind: v => v === 'series' || v === 'mini' || v === 'special',
   year: opt(num), endYear: opt(num), genres: arr(str), imdbRating: opt(num), votes: opt(num), yourRating: opt(num), tmdbRating: opt(num),
   runtime: opt(num), overview: opt(str), poster: opt(str), backdrop: opt(str), network: opt(str), providers: opt(arr(provider)),
-  providersRegion: opt(str), trailer: opt(str), recs: opt(arr(rec(candidate))), status: opt(str), seasons: opt(num), vote: v => v === undefined || v === 1 || v === -1,
+  providersRegion: opt(str), trailer: opt(str), recs: opt(arr(rec(candidate))), status: opt(str), seasons: opt(num), vote: opt(v => v === 1 || v === -1),
 })
 export const validLibrary = rec({ region: str, shows: arr(show) })
 const upNext = rec({ ...candidate, score: num, because: arr(rec({ title: str, yourRating: opt(num) })) })
