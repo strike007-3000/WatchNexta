@@ -18,13 +18,15 @@ const Bar = ({ label, value, accent }: { label: string; value?: number; accent?:
 export function Detail({ show, tmdb, region, why, actions, footer, more, onMore, services = [] }: { services?: string[]; show: Show; tmdb: Tmdb | null; region: string; why?: string; actions?: ReactNode; footer?: ReactNode; more?: Candidate[]; onMore?: (c: Candidate) => void }) {
   const [full, setFull] = useState(show)
   const [play, setPlay] = useState(false)
+  const [partial, setPartial] = useState(false) // the full-details fetch failed; what's shown is the saved copy
+  const [again, setAgain] = useState(0)
   useEffect(() => {
-    setFull(show); setPlay(false)
+    setFull(show); setPlay(false); setPartial(false)
     if (!tmdb || !show.tmdbId || (show.providers?.length && show.providersRegion === region && show.status)) return
     let live = true
-    tmdbDetails(tmdb, show.tmdbId, show, {}, region).then(d => live && setFull(d)).catch(() => {})
+    tmdbDetails(tmdb, show.tmdbId, show, {}, region).then(d => live && setFull(d), () => live && setPartial(true))
     return () => { live = false }
-  }, [show, tmdb, region])
+  }, [show, tmdb, region, again])
   // Every country's services, fetched when the sheet opens (one small call) and never saved: it would bloat the library.
   const [world, setWorld] = useState<Record<string, Provider[]> | null>(null)
   const [country, setCountry] = useState(region)
@@ -66,6 +68,8 @@ export function Detail({ show, tmdb, region, why, actions, footer, more, onMore,
           <h2 className="display text-5xl md:text-6xl">{s.title}</h2>
           {why && <p className="mt-3 flex gap-2 text-sm amb-text"><span aria-hidden>●</span>{why}</p>}
         </header>
+
+        {partial && <p role="status" className="text-sm text-dim">Some details (trailer, status, seasons) couldn't load. <button onClick={() => setAgain(n => n + 1)} className="amb-text underline underline-offset-2">Try again</button></p>}
 
         {actions}
 

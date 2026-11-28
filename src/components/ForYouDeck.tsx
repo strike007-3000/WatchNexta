@@ -87,7 +87,7 @@ export function ForYouDeck({ recs, why, info = {}, mine, onSave, onDismiss, onOp
   useEffect(() => {
     const k = (e: KeyboardEvent) => {
       // Any open drawer blocks swiping: focus can fall back to <body> when the trailer iframe mounts.
-      if (document.querySelector('[role=dialog]') || (e.target as HTMLElement).closest?.('input,textarea,select,[role=menu]')) return
+      if (document.querySelector('dialog[open]') || (e.target as HTMLElement).closest?.('input,textarea,select,[role=menu]')) return
       if (e.key === 'ArrowRight') act(keep)
       if (e.key === 'ArrowLeft') act(skip)
       if (e.key.toLowerCase() === 'z' && !e.altKey && !e.ctrlKey && !e.metaKey) { e.preventDefault(); back() }

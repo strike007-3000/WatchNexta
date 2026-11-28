@@ -25,11 +25,16 @@ export const changeProfile = () => post('/logout').finally(() => location.reload
 
 const pinInput = 'min-h-12 w-full rounded-xl bg-ink-2/70 px-4 text-center text-2xl tracking-[0.5em] ring-1 ring-line focus:outline-none focus:ring-2 focus:ring-cue num'
 /** Shown while profiles or the library load, so the first paint isn't an empty page. */
-export const Loading = ({ label = 'Loading…' }: { label?: string }) => (
-  <div role="status" className="grid min-h-[60dvh] place-items-center">
-    <span className="flex items-center gap-3 text-sm text-dim"><span aria-hidden className="size-2.5 animate-pulse rounded-full amb-bg" />{label}</span>
-  </div>
-)
+export const Loading = ({ label = 'Loading…' }: { label?: string }) => {
+  // Appears only after 300 ms, so a fast load doesn't flash it.
+  const [show, setShow] = useState(false)
+  useEffect(() => { const t = setTimeout(() => setShow(true), 300); return () => clearTimeout(t) }, [])
+  return (
+    <div role="status" aria-busy="true" className="grid min-h-[60dvh] place-items-center">
+      <span className={`flex items-center gap-3 text-sm text-dim transition-opacity ${show ? 'opacity-100' : 'opacity-0'}`}><span aria-hidden className="size-2.5 animate-pulse rounded-full amb-bg" />{label}</span>
+    </div>
+  )
+}
 const Shell = ({ children }: { children: ReactNode }) => <main className="mx-auto grid min-h-dvh max-w-xl place-items-center px-5 py-10">{children}</main>
 
 /** Name, avatar and PIN. Used for the first (owner) profile and when the owner adds someone. */
