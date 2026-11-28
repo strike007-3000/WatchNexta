@@ -11,6 +11,7 @@ All notable changes to WatchNexta. Newest first.
 ### Fixed
 - Sync writes are bound to the profile that made them: after switching profile in another tab, a queued write no longer lands in the wrong profile.
 - A failed sync no longer overwrites a newer queued edit, and edits made after a failed startup sync are kept and uploaded instead of being replaced on reload.
+- A browser whose first sync read fails no longer uploads empty defaults over the server copy.
 - `Ctrl`/`Cmd+Z` keeps its normal behaviour in For you; only plain `Z` undoes a swipe.
 
 ### Added

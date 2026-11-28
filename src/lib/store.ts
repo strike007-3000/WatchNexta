@@ -92,7 +92,7 @@ async function loadLocal<T>(key: string): Promise<T | undefined> {
 export function useLocal<T>(key: string, initial: T) {
   const [v, setV] = useState<T>(initial)
   const [ready, setReady] = useState(false)
-  const loaded = useRef<unknown>(undefined)
+  const loaded = useRef<unknown>(initial) // nothing loaded = v is still `initial`; never upload that default over real server data
   useEffect(() => {
     let live = true // a stale load finishing late must not overwrite newer state
     load<T>(key).then(x => { if (live && x !== undefined) { loaded.current = x; setV(x) } }, e => console.warn(`Could not load ${key}:`, e)).finally(() => { if (live) setReady(true) })
