@@ -52,6 +52,8 @@ export function ForYouDeck({ recs, why, onSave, onDismiss, onOpen }: { recs: Rec
   const [pick, setPick] = useState<number>()
   const deal = () => { setBatch(recs.slice(0, BATCH)); setSaved(0); setPick(undefined) }
   useEffect(() => { if (!batch.length && recs.length) deal() })
+  // A fresh AI answer re-deals, or picks ranked outside the current 10 would never show.
+  useEffect(() => { if (recs.length) deal() }, [why]) // eslint-disable-line react-hooks/exhaustive-deps
   const left = useMemo(() => {
     const b = new Set(batch.map(r => r.tmdbId)), l = recs.filter(r => b.has(r.tmdbId))
     const i = l.findIndex(r => r.tmdbId === pick)
@@ -67,7 +69,8 @@ export function ForYouDeck({ recs, why, onSave, onDismiss, onOpen }: { recs: Rec
 
   useEffect(() => {
     const k = (e: KeyboardEvent) => {
-      if ((e.target as HTMLElement).closest('input,textarea,select,[role=dialog]')) return
+      // Any open drawer blocks swiping: focus can fall back to <body> when the trailer iframe mounts.
+      if (document.querySelector('[role=dialog]') || (e.target as HTMLElement).closest?.('input,textarea,select')) return
       if (e.key === 'ArrowRight') act(keep)
       if (e.key === 'ArrowLeft') act(onDismiss)
     }

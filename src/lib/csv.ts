@@ -18,17 +18,19 @@ export function parseImdbCsv(texts: string[]): Show[] {
       const id = r.Const?.trim()
       const kind = KINDS[r['Title Type']?.trim()]
       if (!id?.startsWith('tt') || !kind) continue
+      const prev = byId.get(id)
+      const genres = (r.Genres || '').split(',').map(g => g.trim()).filter(Boolean)
+      // A blank cell in a later file must not wipe what an earlier file had.
       const show: Show = {
         id, imdbId: id, kind,
-        title: r.Title || r['Original Title'] || id,
+        title: r.Title || r['Original Title'] || prev?.title || id,
         year: num(r.Year),
-        genres: (r.Genres || '').split(',').map(g => g.trim()).filter(Boolean),
+        genres: genres.length ? genres : (prev?.genres ?? []),
         imdbRating: num(r['IMDb Rating']),
         votes: num(r['Num Votes']),
         yourRating: num(r['Your Rating']),
         runtime: num(r['Runtime (mins)']),
       }
-      const prev = byId.get(id)
       // A row carrying your rating wins over a plain watchlist row.
       byId.set(id, prev ? { ...prev, ...strip(show), yourRating: show.yourRating ?? prev.yourRating } : show)
     }

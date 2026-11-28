@@ -2,20 +2,8 @@ import { AnimatePresence, motion, useReducedMotion } from 'motion/react'
 import { useId, useMemo, useState } from 'react'
 import type { Show } from '../lib/types'
 
-export interface Filters { ratings: number[]; genres: string[]; decades: [number, number] | null; q: string; genreMode: 'all' | 'any' }
-export const NO_FILTERS: Filters = { ratings: [], genres: [], decades: null, q: '', genreMode: 'all' }
-
-export const bucket = (s: Show) => { const r = s.yourRating ?? s.imdbRating ?? s.tmdbRating; return r ? Math.min(10, Math.max(1, Math.round(r))) : 0 }
-const decade = (s: Show) => (s.year ? Math.floor(s.year / 10) * 10 : 0)
-
-/** Does a show pass every filter except `skip`? Lets each control show live counts for its own options. */
-export function pass(s: Show, f: Filters, skip?: keyof Filters) {
-  if (skip !== 'ratings' && f.ratings.length && !f.ratings.includes(bucket(s))) return false
-  if (skip !== 'genres' && f.genres.length && !f.genres[f.genreMode === 'any' ? 'some' : 'every'](g => s.genres.includes(g))) return false
-  if (skip !== 'decades' && f.decades && (decade(s) < f.decades[0] || decade(s) > f.decades[1])) return false
-  if (skip !== 'q' && f.q && !s.title.toLowerCase().includes(f.q.toLowerCase())) return false
-  return true
-}
+import { bucket, decade, NO_FILTERS, pass, type Filters } from '../lib/filters'
+export { bucket, NO_FILTERS, pass, type Filters } from '../lib/filters'
 
 const toggle = <T,>(xs: T[], x: T) => (xs.includes(x) ? xs.filter(y => y !== x) : [...xs, x])
 
@@ -36,8 +24,9 @@ export function TasteDNA({ shows, f, set, shown }: { shows: Show[]; f: Filters; 
   }, [shows, f])
 
   const decades = useMemo(() => [...new Set(shows.map(decade).filter(Boolean))].sort(), [shows])
-  const [lo, hi] = f.decades ?? [decades[0], decades.at(-1)!]
-  const di = (d: number) => Math.max(0, decades.indexOf(d))
+  // Clamp to decades still in the library, so removing a show can't flip the handles.
+  const lo = Math.max(decades[0], f.decades?.[0] ?? -Infinity), hi = Math.min(decades.at(-1)!, f.decades?.[1] ?? Infinity)
+  const di = (d: number) => { const i = decades.findIndex(x => x >= d); return i < 0 ? decades.length - 1 : i }
   const setDec = (a: number, b: number) => set({ ...f, decades: a === decades[0] && b === decades.at(-1) ? null : [a, b] })
   const active = f.ratings.length || f.genres.length || f.decades || f.q
   const [open, setOpen] = useState(false)
@@ -95,7 +84,7 @@ export function TasteDNA({ shows, f, set, shown }: { shows: Show[]; f: Filters; 
               <div className="absolute inset-x-0 top-1/2 h-1 -translate-y-1/2 rounded-full bg-paper/10" />
               <div className="absolute top-1/2 h-1 -translate-y-1/2 rounded-full amb-bg" style={{ left: `${(di(lo) / (decades.length - 1)) * 100}%`, right: `${100 - (di(hi) / (decades.length - 1)) * 100}%` }} />
               <input type="range" className="range" aria-label="From decade" min={0} max={decades.length - 1} value={di(lo)} onChange={e => setDec(decades[Math.min(+e.target.value, di(hi))], hi)} />
-              <input type="range" className="range" aria-label="To decade" min={0} max={decades.length - 1} value={di(hi)} onChange={e => setDec(lo, decades[Math.max(+e.target.value, di(lo))])} />
+              <input type="range" className="range" aria-label="To decade" min={0} max={decades.length - 1} value={di(hi)} onChange={e => { const d = decades[+e.target.value]; setDec(Math.min(d, lo), Math.max(d, lo)) }} />
             </div>
             <div className="mt-1 flex justify-between">{decades.map(d => <span key={d} className="num text-[11px] text-dim">{String(d).slice(2)}s</span>)}</div>
           </div>

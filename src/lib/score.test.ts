@@ -2,7 +2,8 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { recommend, reasonText } from './score.ts'
 import { parseImdbCsv } from './csv.ts'
-import { stripThinking } from '../services/aiRecommender.ts'
+import { bucket, NO_FILTERS, pass } from './filters.ts'
+import { parseRerank, stripThinking } from '../services/aiRecommender.ts'
 import type { Show } from './types.ts'
 
 const c = (tmdbId: number, genres = ['Drama']) => ({ tmdbId, title: `T${tmdbId}`, genres })
@@ -42,4 +43,29 @@ test('stripThinking removes reasoning blocks', () => {
   assert.equal(stripThinking('<think>a</think>\n[1,2]'), '[1,2]')
   assert.equal(stripThinking('ok<thought>cut off'), 'ok')
   assert.equal(stripThinking('plain'), 'plain')
+})
+
+test('parseRerank ignores bracketed prose and drops ids it was not offered', () => {
+  const out = parseRerank('Here are your picks [top 2]: [{"id":1,"why":"a"},{"id":99,"why":"made up"}] [end]', [1, 2])
+  assert.deepEqual(out, [{ id: 1, why: 'a' }])
+  assert.throws(() => parseRerank('no list here [sorry]', [1]), /did not return a list/)
+})
+
+test('parseImdbCsv keeps title and genres when a later file leaves them blank', () => {
+  const head = 'Const,Title,Title Type,Genres,Your Rating\n'
+  const [s] = parseImdbCsv([head + 'tt1,Dark,TV Series,"Drama, Mystery",', head + 'tt1,,TV Series,,9'])
+  assert.equal(s.title, 'Dark')
+  assert.deepEqual(s.genres, ['Drama', 'Mystery'])
+  assert.equal(s.yourRating, 9)
+})
+
+test('filters: all vs any genres, and skip leaves a facet out for its own counts', () => {
+  const s: Show = { id: 'a', title: 'Dark', kind: 'series', genres: ['Drama', 'Mystery'], year: 2017, imdbRating: 8.7 }
+  const f = { ...NO_FILTERS, genres: ['Drama', 'Comedy'] }
+  assert.equal(pass(s, f), false)
+  assert.equal(pass(s, { ...f, genreMode: 'any' }), true)
+  assert.equal(pass(s, f, 'genres'), true)
+  assert.equal(bucket(s), 9)
+  assert.equal(pass(s, { ...NO_FILTERS, ratings: [9], decades: [2010, 2010] }), true)
+  assert.equal(pass(s, { ...NO_FILTERS, decades: [2020, 2020] }), false)
 })

@@ -5,10 +5,23 @@ All notable changes to WatchCue. Newest first.
 ## 2026-11-28
 
 ### Fixed
+- Changing Streaming country now shows that country's services for library shows, not the ones saved at import.
+- An AI re-rank now deals a fresh For you batch, so picks ranked outside the first 10 cards actually appear.
+- "Watched it: add to library" saves the full TMDB details (IMDb link, trailer, recommendations), and adding a show you already own replaces it instead of duplicating it and clears it from Up next.
+- Merging several IMDb CSVs no longer wipes a show's title or genres when a later file leaves them blank.
+- The decade slider no longer sticks when both handles meet, or flips when a selected decade leaves the library.
+- Arrow keys no longer swipe For you cards while a drawer is open (e.g. while a trailer plays).
+- AI replies with bracketed notes around the JSON list no longer fail with a raw syntax error.
+- Add show ignores search results that arrive after the query has changed.
+- The library headline no longer reads "Mostly ." when no show has genres.
+- The dev TMDB proxy returns 502 instead of crashing Vite when offline.
 - Mobile polish: sort chips, the logo link, header buttons and the sheet close button are now 44px touch targets; form fields are 16px on phones so iOS Safari no longer zooms in on tap; the icon-only Add and Import header buttons now have screen-reader labels; For you card text sits on a stronger scrim so it stays legible over poster title art, and detail-sheet ratings always show one decimal (9.0, not 9).
 - Local model servers on any port (e.g. oMLX on 8008) now work: the CSP allows `http://localhost:*` instead of only Ollama and LM Studio ports.
 - The hosted Gemini proxy retries once with `gemini-3.5-flash-lite` when the chosen model is overloaded (503) or rate-limited (429).
 - AI replies no longer include `<thought>`/`<think>` reasoning blocks (seen with Gemma 4), which broke the connection test text and could break re-ranking.
+
+### Security
+- `/api/ai` only accepts Workers AI text model ids (`@cf/...`, `@hf/...`); `/api/ai` and `/api/gemini` return 400 instead of 500 on malformed JSON.
 
 ### Added
 - For you deck: cards behind the top one fan out, a poster strip (desktop) or dots (mobile) show progress through the batch, and clicking an upcoming poster jumps to it. Respects reduced-motion settings.
@@ -18,6 +31,7 @@ All notable changes to WatchCue. Newest first.
 - Passphrase gate for the deployed site (`functions/_middleware.ts`, `SITE_PASSPHRASE` secret).
 
 ### Changed
+- Library filter logic (`pass`, `bucket`, `Filters`) moved from `TasteDNA.tsx` to `src/lib/filters.ts` so tests can cover it; new tests cover filters, AI reply parsing and multi-CSV merges.
 - Production builds hide the TMDB token field and key-based AI providers in Settings.
 
 ### Security

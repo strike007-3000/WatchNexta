@@ -7,7 +7,7 @@ WatchCue is a static Vite + React 19 + TypeScript app with Tailwind v4 and `moti
 | Path | What it does |
 |---|---|
 | `src/App.tsx` | App shell: tabs (Library, For you, Up next), header and mobile nav, sheets, filter/sort state, undo toast. |
-| `src/components/TasteDNA.tsx` | Collapsible filter panel. Exports `Filters`, `NO_FILTERS`, `pass()` and `bucket()`. |
+| `src/components/TasteDNA.tsx` | Collapsible filter panel. Re-exports the filter logic from `src/lib/filters.ts`. |
 | `src/components/PosterGrid.tsx` | Poster wall. Hover, focus or scroll-centre sets the ambient show. |
 | `src/components/ForYouDeck.tsx` | Swipe deck dealt in batches of 10, with match % and end card. |
 | `src/components/DetailSheet.tsx` | Show detail: trailer, ratings, providers. Takes `actions` (top) and `footer` (bottom, for destructive actions). |
@@ -15,6 +15,7 @@ WatchCue is a static Vite + React 19 + TypeScript app with Tailwind v4 and `moti
 | `src/components/Panels.tsx` | Import, Add show and Settings panels. |
 | `src/components/Sheet.tsx` | Accessible modal sheet. |
 | `src/lib/csv.ts` | Parses IMDb CSV exports into `Show`s. |
+| `src/lib/filters.ts` | `Filters`, `NO_FILTERS`, `pass()` and `bucket()`: plain logic, so `npm test` can cover it. |
 | `src/lib/enrich.ts` | TMDB client, TVmaze fallback, `stripTags`, concurrency `pool`. |
 | `src/lib/score.ts` | `recommend()` scores TMDB candidates by genre affinity and source-show weight; `reasonText()` explains a pick. |
 | `src/lib/store.ts` | `useLocal` localStorage hook and `KEYS`. |

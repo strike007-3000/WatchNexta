@@ -55,9 +55,17 @@ export const stripThinking = (t: string) => t.replace(/<(thought|think)>[\s\S]*?
 export async function rerank(s: AiSettings, request: string, liked: string[], candidates: { id: number; title: string; genres: string[]; year?: number }[]) {
   const system = 'You recommend TV series. Reply with JSON only: [{"id":number,"why":string}], best first, at most 12 items. Only use ids from the candidate list. Each "why" is one short sentence that names a show the user watched.'
   const user = `Shows I watched: ${liked.slice(0, 80).join('; ')}\n\nWhat I want now: ${request || 'my best next binge'}\n\nCandidates:\n${candidates.map(c => `${c.id} | ${c.title} (${c.year ?? '?'}) | ${c.genres.join(', ')}`).join('\n')}`
-  const text = await ask(s, system, user)
-  const json = text.match(/\[[\s\S]*\]/)?.[0]
-  if (!json) throw new Error('The model did not return a list. Try again or pick another model.')
-  const valid = new Set(candidates.map(c => c.id))
-  return (JSON.parse(json) as { id: number; why: string }[]).filter(x => valid.has(Number(x.id))).map(x => ({ id: Number(x.id), why: String(x.why) }))
+  return parseRerank(await ask(s, system, user), candidates.map(c => c.id))
+}
+
+/** Pulls the [{id, why}] array out of a chatty reply and keeps only ids we offered. */
+export function parseRerank(text: string, ids: number[]) {
+  const bad = new Error('The model did not return a list. Try again or pick another model.')
+  // Non-greedy and anchored on "[{" so bracketed prose around the array is ignored.
+  const json = text.match(/\[\s*\{[\s\S]*?\}\s*\]/)?.[0]
+  if (!json) throw bad
+  let list: { id: number; why: string }[]
+  try { list = JSON.parse(json) } catch { throw bad }
+  const valid = new Set(ids)
+  return list.filter(x => valid.has(Number(x.id))).map(x => ({ id: Number(x.id), why: String(x.why) }))
 }

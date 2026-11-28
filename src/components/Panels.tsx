@@ -76,11 +76,12 @@ export function AddShow({ tmdb, region, owned, onAdd }: { tmdb: Tmdb | null; reg
 
   useEffect(() => {
     if (q.trim().length < 2) return setHits([])
+    let live = true
     const t = setTimeout(async () => {
       try {
         if (tmdb) {
           const { results } = await tmdb(`/search/tv?query=${encodeURIComponent(q)}`)
-          setHits(results.slice(0, 12).map((r: any): Hit => ({
+          if (live) setHits(results.slice(0, 12).map((r: any): Hit => ({
             key: `tmdb:${r.id}`, title: r.name, year: +r.first_air_date?.slice(0, 4) || undefined, poster: img(r.poster_path, 'w154'),
             load: async () => {
               const s = await tmdbDetails(tmdb, r.id, { id: `tmdb:${r.id}`, title: r.name, kind: 'series', genres: [] }, (await probeTmdb(tmdb)) ?? {}, region)
@@ -89,14 +90,14 @@ export function AddShow({ tmdb, region, owned, onAdd }: { tmdb: Tmdb | null; reg
           })))
         } else {
           const res = await (await fetch(`https://api.tvmaze.com/search/shows?q=${encodeURIComponent(q)}`)).json()
-          setHits(res.slice(0, 12).map(({ show: t }: any): Hit => ({
+          if (live) setHits(res.slice(0, 12).map(({ show: t }: any): Hit => ({
             key: t.externals?.imdb ?? `tvmaze:${t.id}`, title: t.name, year: +t.premiered?.slice(0, 4) || undefined, poster: t.image?.medium,
             load: async () => ({ id: t.externals?.imdb ?? `tvmaze:${t.id}`, imdbId: t.externals?.imdb ?? undefined, title: t.name, kind: 'series', year: +t.premiered?.slice(0, 4) || undefined, genres: t.genres ?? [], overview: stripTags(t.summary), poster: t.image?.medium, backdrop: t.image?.original, network: t.network?.name ?? t.webChannel?.name }),
           })))
         }
-      } catch { setHits([]) }
+      } catch { if (live) setHits([]) }
     }, 300)
-    return () => clearTimeout(t)
+    return () => { live = false; clearTimeout(t) }
   }, [q, tmdb, region])
 
   return (

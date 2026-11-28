@@ -7,7 +7,7 @@ import { AddShow, ImportPanel, SettingsPanel, type Settings } from './components
 import { PosterGrid, type Tile } from './components/PosterGrid'
 import { Sheet } from './components/Sheet'
 import { NO_FILTERS, pass, TasteDNA, type Filters } from './components/TasteDNA'
-import { tmdbClient } from './lib/enrich'
+import { probeTmdb, tmdbClient, tmdbDetails } from './lib/enrich'
 import { recommend } from './lib/score'
 import { KEYS, useLocal } from './lib/store'
 import type { Library, Rec, Show } from './lib/types'
@@ -52,6 +52,16 @@ export default function App() {
   const region = settings.region || lib?.region || 'US'
   const tmdb = useMemo(() => (!import.meta.env.PROD && settings.tmdbToken ? tmdbClient({ token: settings.tmdbToken }) : hasProxy ? tmdbClient() : null), [settings.tmdbToken, hasProxy])
   const saveShows = (next: Show[]) => setLocalLib({ ...(lib ?? { generatedAt: new Date().toISOString(), region, source: tmdb ? 'tmdb' : 'tvmaze' }), shows: next })
+  // Replaces any copy already in the library (same id or TMDB id) and clears it from Up next.
+  const addShow = (s: Show) => {
+    saveShows([s, ...shows.filter(x => x.id !== s.id && (!s.tmdbId || x.tmdbId !== s.tmdbId))])
+    if (s.tmdbId) setUpNext(u => u.filter(x => x.tmdbId !== s.tmdbId))
+  }
+  const watched = async (r: Rec) => {
+    let s = recToShow(r)
+    if (tmdb) try { const d = await tmdbDetails(tmdb, r.tmdbId, s, (await probeTmdb(tmdb)) ?? {}, region); s = { ...d, id: d.imdbId ?? d.id } } catch { /* keep the basic copy */ }
+    addShow(s)
+  }
 
   const visible = useMemo(() => {
     const out = shows.filter(s => pass(s, f))
@@ -105,6 +115,8 @@ export default function App() {
   const libTiles: Tile[] = visible.map(s => ({ key: s.id, title: s.title, year: s.year, poster: s.poster, rating: s.imdbRating ?? s.tmdbRating, mine: s.yourRating, badge: s.kind === 'mini' ? 'Mini' : s.kind === 'special' ? 'Special' : undefined }))
   const upTiles: Tile[] = upNext.map(r => ({ key: String(r.tmdbId), title: r.title, year: r.year, poster: r.poster, rating: r.rating }))
   const openShow = open?.kind === 'show' ? byId.get(open.id) : undefined
+  // Saved providers belong to the import-time country; drop them so Detail refetches for the current one.
+  const openShowHere = useMemo(() => openShow && region !== lib?.region ? { ...openShow, providers: undefined } : openShow, [openShow, region, lib?.region])
 
   const tabs: [Tab, string, number?][] = [['library', 'Library', shows.length], ['foryou', 'For you'], ['upnext', 'Up next', upNext.length]]
   const icon = (d: string) => <svg width="18" height="18" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d={d} /></svg>
@@ -153,7 +165,7 @@ export default function App() {
               <p className="eyebrow mb-4">Your library</p>
               <h1 className="display max-w-5xl text-[clamp(3rem,9vw,4.5rem)]">
                 <span className="num amb-text" style={{ fontFamily: 'inherit' }}>{shows.length}</span> series.{' '}
-                <span className="text-paper/45">Mostly {topGenres.slice(0, -1).join(', ')}{topGenres.length > 1 ? ' & ' : ''}{topGenres.at(-1)}.</span>
+                {topGenres.length > 0 && <span className="text-paper/45">Mostly {topGenres.slice(0, -1).join(', ')}{topGenres.length > 1 ? ' & ' : ''}{topGenres.at(-1)}.</span>}
               </h1>
             </section>
             <div className="mb-6 rounded-[28px] bg-ink-2/55 px-5 py-3 ring-1 ring-line backdrop-blur-xl md:px-8 md:py-4">
@@ -214,8 +226,8 @@ export default function App() {
       )}
 
       <Sheet open={!!openShow} onClose={close} label={openShow?.title ?? 'Show'} wide>
-        {openShow && <Detail show={openShow} tmdb={tmdb} region={region} footer={
-          <button onClick={() => { setRemoved({ show: openShow, at: shows.indexOf(openShow) }); saveShows(shows.filter(s => s.id !== openShow.id)); close() }} className="text-sm text-dim underline-offset-4 hover:text-cut hover:underline">Remove from library</button>
+        {openShowHere && <Detail show={openShowHere} tmdb={tmdb} region={region} footer={
+          <button onClick={() => { setRemoved({ show: openShow!, at: shows.indexOf(openShow!) }); saveShows(shows.filter(s => s.id !== openShowHere.id)); close() }} className="text-sm text-dim underline-offset-4 hover:text-cut hover:underline">Remove from library</button>
         } />}
       </Sheet>
 
@@ -226,7 +238,7 @@ export default function App() {
               <button onClick={() => { save(open.rec); close() }} className="min-h-11 rounded-full amb-bg px-5 text-sm font-medium text-ink">Save to Up next</button>
               <button onClick={() => { dismiss(open.rec); close() }} className="min-h-11 rounded-full bg-paper/8 px-5 text-sm ring-1 ring-line hover:text-cut">Not for me</button>
             </> : <>
-              <button onClick={() => { saveShows([recToShow(open.rec), ...shows]); setUpNext(u => u.filter(x => x.tmdbId !== open.rec.tmdbId)); close() }} className="min-h-11 rounded-full amb-bg px-5 text-sm font-medium text-ink">Watched it: add to library</button>
+              <button onClick={() => { watched(open.rec); close() }} className="min-h-11 rounded-full amb-bg px-5 text-sm font-medium text-ink">Watched it: add to library</button>
               <button onClick={() => { setUpNext(u => u.filter(x => x.tmdbId !== open.rec.tmdbId)); close() }} className="min-h-11 rounded-full bg-paper/8 px-5 text-sm ring-1 ring-line hover:text-cut">Remove from Up next</button>
             </>}
           </div>
@@ -247,7 +259,7 @@ export default function App() {
         <ImportPanel tmdb={tmdb} region={region} onDone={l => { setLocalLib(l); close(); setTab('library') }} />
       </Sheet>
       <Sheet open={open?.kind === 'add'} onClose={close} label="Add a show">
-        <AddShow tmdb={tmdb} region={region} owned={new Set(shows.flatMap(s => [s.id, `tmdb:${s.tmdbId}`]))} onAdd={s => { saveShows([s, ...shows]); setFocus(s.id); close(); setTab('library') }} />
+        <AddShow tmdb={tmdb} region={region} owned={new Set(shows.flatMap(s => [s.id, `tmdb:${s.tmdbId}`]))} onAdd={s => { addShow(s); setFocus(s.id); close(); setTab('library') }} />
       </Sheet>
       <Sheet open={open?.kind === 'settings'} onClose={close} label="Settings">
         <SettingsPanel s={{ ...settings, region }} set={setSettings} hasProxy={hasProxy} local={!!localLib}
