@@ -6,7 +6,7 @@ WatchNexta is a static Vite + React 19 + TypeScript app with Tailwind v4 and `mo
 
 | Path | What it does |
 |---|---|
-| `src/App.tsx` | App shell: tabs (Library, New seasons, For you, Up next), header and mobile nav, sheets, filter/sort state, undo toast. |
+| `src/App.tsx` | App shell: tabs (Library, New seasons, For you, Up next), header and mobile nav, profile menu (native `popover`, anchored with CSS anchor positioning and a script fallback), sheets and their URL/history sync, filter/sort state, undo toast (pauses while hovered or focused). |
 | `src/components/TasteDNA.tsx` | Collapsible filter panel. Filter logic lives in `src/lib/filters.ts`. |
 | `src/components/PosterGrid.tsx` | Poster wall. Hover, focus or scroll-centre sets the ambient show. |
 | `src/components/ForYouDeck.tsx` | Swipe deck dealt in batches of 10, with match % and end card. Exposes its save/skip through an `actions` ref so the details sheet's buttons share the same undo history. |
