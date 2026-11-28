@@ -1,6 +1,16 @@
-# WatchCue
+# WatchNexta
 
 Import your IMDb history, see your taste laid out, and swipe through series picked from the shows you already love.
+
+## About
+
+WatchNexta is a private, self-hosted TV companion for one household. It starts from what you have already watched (an IMDb export), not from ratings or a sign-up questionnaire, and turns that history into three things:
+
+- **What to watch next**: recommendations drawn from shows people with your history went on to watch, filtered to the services you pay for.
+- **What's back**: new seasons of your shows, including the ones that aired while you weren't looking.
+- **Where to watch it**: streaming services in your country, or in any other.
+
+The name says what it does: what to watch next, from what you've already watched. It was called WatchCue until November 2026 and was renamed to avoid clashing with an unrelated App Store app of that name. It runs on Cloudflare's free tier behind a passphrase, with separate PIN-protected profiles for each person in the family. It is not a public service, and there are no accounts, ads or tracking.
 
 - **Taste DNA**: a one-line filter bar that opens into rating bars, genre chips (match **All** or **Any**) and a decade scrubber, all filtering your library live.
 - **Ambient cinema**: the page takes on the colour and blurred image of whichever show you're looking at.
@@ -13,7 +23,7 @@ Import your IMDb history, see your taste laid out, and swipe through series pick
 - **Any country**: a show's sheet lets you switch country to see where it streams, and lists the countries where your own services carry it.
 - **Family profiles**: each person picks their profile and opens it with a PIN; libraries, Up next, votes and settings are separate. Needs the `STORE` KV namespace.
 - **Mood chips**: one-tap AI re-rank prompts when AI picks are on.
-- **Bring your own data**: drop any IMDb CSV export into the app. It's parsed in your browser and added to your library, never replacing it. A WatchCue JSON export restores a library the same way.
+- **Bring your own data**: drop any IMDb CSV export into the app. It's parsed in your browser and added to your library, never replacing it. A WatchNexta JSON export restores a library the same way.
 - **Optional AI**: re-rank picks with Gemini, Claude, OpenAI, OpenRouter, a local Ollama/LM Studio model, or Cloudflare Workers AI.
 
 No personal data lives in this repo. `data/`, `public/library.json`, `.env` and `.cache/` are gitignored.
@@ -52,7 +62,7 @@ Put your IMDb exports in `./data/*.csv`, then:
 TMDB_READ_TOKEN=... WATCH_REGION=GB npm run ingest   # or: npm run ingest:secrets
 ```
 
-This writes `public/library.json`, which the app loads on start in local dev. `npm run deploy` leaves it out of the deployed site so your history is never a public file; import it there instead (the Import panel takes WatchCue JSON as well as IMDb CSV). Responses are cached in `.cache/`, so re-runs are instant.
+This writes `public/library.json`, which the app loads on start in local dev. `npm run deploy` leaves it out of the deployed site so your history is never a public file; import it there instead (the Import panel takes WatchNexta JSON as well as IMDb CSV). Responses are cached in `.cache/`, so re-runs are instant.
 
 ## Deploy to Cloudflare Pages (free tier)
 

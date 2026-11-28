@@ -90,7 +90,7 @@ export function useLocal<T>(key: string, initial: T) {
   }, [key])
   useEffect(() => {
     if (!ready) return
-    idbSet(key, v).catch(e => { console.warn(`Could not save ${key}:`, e); alert('WatchCue could not save your changes. Export your library from Settings to keep a copy.') })
+    idbSet(key, v).catch(e => { console.warn(`Could not save ${key}:`, e); alert('WatchNexta could not save your changes. Export your library from Settings to keep a copy.') })
     // Skip echoing the value we just loaded back to the server; send only real changes.
     if (hasServer[key] && v !== loaded.current) { idbSet(PENDING(key), true); scheduleSync(key, v) }
     loaded.current = undefined

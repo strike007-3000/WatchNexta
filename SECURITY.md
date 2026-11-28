@@ -10,7 +10,7 @@ Please report vulnerabilities privately through GitHub: **Security → Report a 
 
 Include what's affected, steps to reproduce, and the impact you expect. You should get a reply within 7 days. Once a fix is ready we'll agree on a disclosure date with you.
 
-## How WatchCue is built to stay safe
+## How WatchNexta is built to stay safe
 
 - **No server-side user data.** Libraries, saved picks and settings live in the browser's IndexedDB. Nothing is stored server-side unless the deployer binds the optional `STORE` KV namespace; then library data (never settings or keys) is stored there behind the passphrase gate. `functions/api/store` accepts only a fixed list of keys, JSON bodies of the right shape for each key (`src/lib/shape.ts`) and values up to 20 MB; the browser re-checks shapes before using them.
 - **Secrets stay out of the repo.** `TMDB_READ_TOKEN` lives in the environment (or Infisical) and is used only by the `functions/api/tmdb` proxy; `GEMINI_API_KEY` likewise is used only by `functions/api/gemini.ts`. `.env`, `data/`, `public/library.json` and `.cache/` are gitignored.

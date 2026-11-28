@@ -1,4 +1,4 @@
-# WatchCue
+# WatchNexta
 
 See `docs/ARCHITECTURE.md` for layout, data flow and design rules.
 

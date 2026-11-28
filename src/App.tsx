@@ -202,9 +202,9 @@ export default function App({ me }: { me: PublicProfile | null }) {
 
       <header className="sticky top-0 z-30 border-b border-line/50 bg-ink/40 backdrop-blur-xl">
         <div className="mx-auto flex h-16 max-w-[1400px] items-center gap-6 px-4 md:px-8">
-          <a href="/" className="-mx-2 flex min-h-11 items-center gap-2.5 px-2" aria-label="WatchCue home">
+          <a href="/" className="-mx-2 flex min-h-11 items-center gap-2.5 px-2" aria-label="WatchNexta home">
             <span className="relative grid size-3 place-items-center"><span className="absolute size-3 animate-ping rounded-full amb-bg opacity-40 motion-reduce:hidden" /><span className="size-2.5 rounded-full amb-bg" /></span>
-            <span className="display text-2xl" style={{ fontVariationSettings: '"wdth" 100, "opsz" 24' }}>WatchCue</span>
+            <span className="display text-2xl" style={{ fontVariationSettings: '"wdth" 100, "opsz" 24' }}>WatchNexta</span>
           </a>
           {lib && (
             <nav className="hidden gap-1 md:flex" aria-label="Sections">
@@ -395,7 +395,7 @@ export default function App({ me }: { me: PublicProfile | null }) {
       <Sheet open={open?.kind === 'settings'} onClose={close} label="Settings">
         <SettingsPanel owner={!me || !!me.owner} providerNames={[...new Set([...shows.flatMap(s => providersIn(s, region, lib?.region) ?? []), ...Object.values(recInfo).filter(i => i.r === region).flatMap(i => i.p)].map(p => p.name))].sort()} s={{ ...settings, region }} set={setSettings} hasProxy={hasProxy} local={!!localLib} onRematch={tmdb ? rematch : undefined}
           onResetDismissed={() => setDismissed([])} onClear={() => { setLocalLib(null); close() }}
-          onExport={() => { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([JSON.stringify(lib, null, 1)], { type: 'application/json' })); a.download = 'watchcue-library.json'; a.click() }} />
+          onExport={() => { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([JSON.stringify(lib, null, 1)], { type: 'application/json' })); a.download = 'watchnexta-library.json'; a.click() }} />
       </Sheet>
     </>
   )

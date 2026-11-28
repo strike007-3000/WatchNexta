@@ -1,6 +1,6 @@
 # Architecture
 
-WatchCue is a static Vite + React 19 + TypeScript app with Tailwind v4 and `motion/react`. Everything runs in the browser. Two optional Cloudflare Pages Functions proxy TMDB and Workers AI.
+WatchNexta is a static Vite + React 19 + TypeScript app with Tailwind v4 and `motion/react`. Everything runs in the browser. Two optional Cloudflare Pages Functions proxy TMDB and Workers AI.
 
 ## Layout
 
@@ -49,6 +49,8 @@ WatchCue is a static Vite + React 19 + TypeScript app with Tailwind v4 and `moti
 `import.meta.env.PROD` hides the TMDB token field and key-based AI providers in Settings, and ignores any stored TMDB token. Secrets live in Infisical and sync to Cloudflare Pages.
 
 ## Persistence (IndexedDB `watchcue`, store `kv`)
+
+Internal names keep the old `watchcue` spelling on purpose: the IndexedDB name, the `wc:` keys, the cookie-signing labels, the Cloudflare Pages project and KV namespace. Renaming them would lose saved data or sign everyone out.
 
 | Key | Holds |
 |---|---|

@@ -23,14 +23,14 @@ export function ImportPanel({ tmdb, region, onDone }: { tmdb: Tmdb | null; regio
 
   async function run(texts: string[], names: string[] = []) {
     setErr('')
-    // A WatchCue export (Settings → Export library) restores as-is, no re-fetching.
+    // A WatchNexta export (Settings → Export library) restores as-is, no re-fetching.
     const json = texts.filter((_, i) => names[i]?.endsWith('.json'))
     if (json.length) {
       try {
         const libs = json.map(t => JSON.parse(t) as Library)
         if (!libs.every(l => Array.isArray(l?.shows) && l.shows.every(s => typeof s?.id === 'string' && typeof s?.title === 'string'))) throw new Error()
         return onDone({ ...libs[0], shows: libs.flatMap(l => l.shows) })
-      } catch { return setErr('That JSON file is not a WatchCue library export.') }
+      } catch { return setErr('That JSON file is not a WatchNexta library export.') }
     }
     const shows = parseImdbCsv(texts)
     if (!shows.length) return setErr('No TV series found. On IMDb open your list, choose Export, then drop the CSV here. Movies are skipped.')
@@ -46,7 +46,7 @@ export function ImportPanel({ tmdb, region, onDone }: { tmdb: Tmdb | null; regio
     <div className="space-y-6 p-6 md:p-8">
       <header className="pr-10">
         <h2 className="display text-5xl">Bring your history</h2>
-        <p className="mt-3 text-[15px] text-paper/75">Export any IMDb list (watch history, watchlist or ratings) as CSV and drop it here, or drop a WatchCue JSON export. Imports are added to your current library. Your file is read in this browser and never uploaded.</p>
+        <p className="mt-3 text-[15px] text-paper/75">Export any IMDb list (watch history, watchlist or ratings) as CSV and drop it here, or drop a WatchNexta JSON export. Imports are added to your current library. Your file is read in this browser and never uploaded.</p>
       </header>
 
       {progress ? (

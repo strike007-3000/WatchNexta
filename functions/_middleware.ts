@@ -19,7 +19,7 @@ export async function valid(secret: string, token: string, now = Date.now()) {
 }
 
 const NO_FRAME = { 'x-frame-options': 'DENY', 'content-security-policy': "frame-ancestors 'none'" }
-const form = (error = '', status = 401) => new Response(`<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>WatchCue</title>
+const form = (error = '', status = 401) => new Response(`<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>WatchNexta</title>
 <body style="font:16px system-ui;background:#111;color:#eee;display:grid;place-items:center;min-height:100vh;margin:0">
 <form method="post" style="display:grid;gap:12px;width:min(320px,90vw)">
 <label for="p">Passphrase</label>

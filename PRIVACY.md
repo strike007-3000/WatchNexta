@@ -2,7 +2,7 @@
 
 _Last updated: 28 November 2026_
 
-WatchCue is an open-source app that runs in your browser. It has no accounts, no analytics, no ads and no tracking cookies.
+WatchNexta is an open-source app that runs in your browser. It has no accounts, no analytics, no ads and no tracking cookies.
 
 ## What stays on your device
 
@@ -28,13 +28,13 @@ Each service handles that data under its own privacy policy. Your IP address and
 
 ## Hosted copies
 
-If WatchCue is deployed to Cloudflare Pages, TMDB and Workers AI requests pass through Cloudflare Pages Functions. Cloudflare may log requests under [its privacy policy](https://www.cloudflare.com/privacypolicy/). The functions store nothing, except `/api/store` when the optional `STORE` KV namespace is bound: it keeps your library, Up next, dismissed picks, season data and last-visit date in that site owner's Cloudflare account. A passphrase cookie (`wc_pass`) is set after you enter the site passphrase; it holds only the sign-in time and a signature, and is used for nothing else. With `STORE` bound, failed sign-ins are counted per IP address for 15 minutes to slow guessing.
+If WatchNexta is deployed to Cloudflare Pages, TMDB and Workers AI requests pass through Cloudflare Pages Functions. Cloudflare may log requests under [its privacy policy](https://www.cloudflare.com/privacypolicy/). The functions store nothing, except `/api/store` when the optional `STORE` KV namespace is bound: it keeps your library, Up next, dismissed picks, season data and last-visit date in that site owner's Cloudflare account. A passphrase cookie (`wc_pass`) is set after you enter the site passphrase; it holds only the sign-in time and a signature, and is used for nothing else. With `STORE` bound, failed sign-ins are counted per IP address for 15 minutes to slow guessing.
 
 `npm run deploy` leaves `library.json` out of the deployed site. A deployment that bundles one anyway makes that library visible to anyone who can pass the passphrase, or to everyone if the project fails open.
 
 ## Children
 
-WatchCue isn't aimed at children and collects nothing about anyone.
+WatchNexta isn't aimed at children and collects nothing about anyone.
 
 ## Changes
 
