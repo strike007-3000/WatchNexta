@@ -293,6 +293,7 @@ export default function App({ me }: { me: PublicProfile | null }) {
   const moreLike = openShow?.recs?.filter(c => !ownedIds.has(c.tmdbId)).slice(0, 12)
   const openCandidate = (c: Candidate) => setOpen({ kind: 'rec', rec: upNext.find(u => u.tmdbId === c.tmdbId) ?? { ...c, score: 0, because: openShow ? [{ title: openShow.title }] : [] }, from: upNext.some(u => u.tmdbId === c.tmdbId) ? 'upnext' : 'deck' })
   const vote = (v: 1 | -1) => openShow && saveShows(cur => cur.map(s => (s.id === openShow.id ? { ...s, vote: s.vote === v ? undefined : v } : s)))
+  const rate = (r?: number) => openShow && saveShows(cur => cur.map(s => (s.id === openShow.id ? { ...s, yourRating: r } : s)))
   const servicesChip = mine.size > 0 && (
     <button onClick={() => setOnMine(m => !m)} aria-pressed={onMine} className={`min-h-11 rounded-full px-4 text-sm ring-1 transition ${onMine ? 'bg-paper text-ink ring-paper' : 'bg-ink-2/70 text-paper/75 ring-line hover:text-paper'}`}>On my services</button>
   )
@@ -473,6 +474,15 @@ export default function App({ me }: { me: PublicProfile | null }) {
             <button onClick={() => vote(-1)} aria-pressed={openShow?.vote === -1} className={`min-h-11 rounded-full px-4 text-sm ring-1 transition inline-flex items-center gap-2 ${openShow?.vote === -1 ? 'bg-cut font-medium text-ink ring-transparent' : 'ring-line text-paper/80 hover:text-cut'}`}>
               {thumb(true)} Dropped / not for me</button>
             <span className="text-xs text-dim">{openShow?.vote === 1 ? 'Counts double for your picks.' : openShow?.vote === -1 ? 'Pushes its picks down; no season alerts.' : ''}</span>
+          </div>
+          <div className="flex flex-wrap items-center gap-2">
+            <label className="flex items-center gap-2 text-sm text-paper/80">Your rating
+              <select value={openShow?.yourRating ?? ''} onChange={e => rate(e.target.value ? Number(e.target.value) : undefined)} className="min-h-11 rounded-full bg-paper/5 px-3 text-sm ring-1 ring-line focus:outline-none focus:ring-2 focus:ring-cue">
+                <option value="">Not rated</option>
+                {[10, 9, 8, 7, 6, 5, 4, 3, 2, 1].map(n => <option key={n} value={n}>{n} / 10</option>)}
+              </select>
+            </label>
+            {openShow?.yourRating != null && <button onClick={() => rate(undefined)} className="min-h-11 px-2 text-sm text-dim underline-offset-4 hover:text-paper hover:underline">Clear rating</button>}
           </div>
         </div>} footer={<div className="flex flex-wrap gap-6">
           <button onClick={() => { const show = openShow!, at = shows.indexOf(show); notify(`Removed ${show.title}`, () => saveShows(cur => cur.toSpliced(at, 0, show))); saveShows(cur => cur.filter(s => s.id !== openShowHere.id)); close() }} className="text-sm text-dim underline-offset-4 hover:text-cut hover:underline">Remove from library</button>

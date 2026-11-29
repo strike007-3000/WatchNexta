@@ -5,6 +5,7 @@ All notable changes to WatchNexta. Newest first.
 ## 2026-11-29
 
 ### Added
+- Rate any library show: a show's sheet has a *Your rating* picker (Not rated, 1–10) and *Clear rating*, so imported, starter and hand-added shows can all be rated or unrated. Re-importing an IMDb CSV that has a rating for the show still replaces it.
 - Library sort *Recently added*: shows you add by hand now remember when (`addedAt`, date and time), newest first. Imported shows have no date and follow, in their usual order.
 - Edit profile: everyone can change their own name and avatar from the avatar menu → Edit profile (`POST /api/profiles/me`). The PIN, library and settings stay as they are.
 
