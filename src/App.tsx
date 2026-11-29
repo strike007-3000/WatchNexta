@@ -293,6 +293,7 @@ export default function App({ me }: { me: PublicProfile | null }) {
   const moreLike = openShow?.recs?.filter(c => !ownedIds.has(c.tmdbId)).slice(0, 12)
   const openCandidate = (c: Candidate) => setOpen({ kind: 'rec', rec: upNext.find(u => u.tmdbId === c.tmdbId) ?? { ...c, score: 0, because: openShow ? [{ title: openShow.title }] : [] }, from: upNext.some(u => u.tmdbId === c.tmdbId) ? 'upnext' : 'deck' })
   const vote = (v: 1 | -1) => openShow && saveShows(cur => cur.map(s => (s.id === openShow.id ? { ...s, vote: s.vote === v ? undefined : v } : s)))
+  const rate = (r?: number) => openShow && saveShows(cur => cur.map(s => (s.id === openShow.id ? { ...s, yourRating: r } : s)))
   const servicesChip = mine.size > 0 && (
     <button onClick={() => setOnMine(m => !m)} aria-pressed={onMine} className={`min-h-11 rounded-full px-4 text-sm ring-1 transition ${onMine ? 'bg-paper text-ink ring-paper' : 'bg-ink-2/70 text-paper/75 ring-line hover:text-paper'}`}>On my services</button>
   )
@@ -474,6 +475,23 @@ export default function App({ me }: { me: PublicProfile | null }) {
               {thumb(true)} Dropped / not for me</button>
             <span className="text-xs text-dim">{openShow?.vote === 1 ? 'Counts double for your picks.' : openShow?.vote === -1 ? 'Pushes its picks down; no season alerts.' : ''}</span>
           </div>
+          {/* Ten segments that fill up to your rating; native radios underneath give arrow keys and screen-reader support for free. */}
+          <fieldset className="space-y-2">
+            <legend className="flex w-full max-w-md items-baseline justify-between gap-3 text-sm text-paper/80">
+              <span>Your rating <span className="num amb-text">{openShow?.yourRating != null ? `${openShow.yourRating}/10` : ''}</span></span>
+              {openShow?.yourRating != null && <button type="button" onClick={() => rate(undefined)} className="min-h-11 px-1 text-sm text-dim underline-offset-4 hover:text-paper hover:underline">Clear rating</button>}
+            </legend>
+            <div className="flex max-w-md gap-1">
+              {[1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map(n => {
+                const on = (openShow?.yourRating ?? 0) >= n
+                return (
+                  <label key={n} className={`num grid min-h-11 flex-1 cursor-pointer place-items-center rounded-md text-xs transition first:rounded-l-full last:rounded-r-full has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-cue ${on ? 'amb-bg font-medium text-ink' : 'bg-paper/8 text-paper/60 hover:bg-paper/15 hover:text-paper'}`}>
+                    <input type="radio" name="your-rating" value={n} checked={openShow?.yourRating === n} onChange={() => rate(n)} aria-label={`${n} out of 10`} className="sr-only" />{n}
+                  </label>
+                )
+              })}
+            </div>
+          </fieldset>
         </div>} footer={<div className="flex flex-wrap gap-6">
           <button onClick={() => { const show = openShow!, at = shows.indexOf(show); notify(`Removed ${show.title}`, () => saveShows(cur => cur.toSpliced(at, 0, show))); saveShows(cur => cur.filter(s => s.id !== openShowHere.id)); close() }} className="text-sm text-dim underline-offset-4 hover:text-cut hover:underline">Remove from library</button>
         </div>} />}
