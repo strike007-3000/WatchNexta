@@ -27,6 +27,7 @@ The name says what it does: what to watch next, from what you've already watched
 - **Links and Back**: the address bar follows the tab and any open sheet (a show, a pick, Settings), so refresh keeps your place, Back closes a sheet, and a link reopens it.
 - **👍 / 👎**: mark a library show *Loved it* (counts double for picks) or *Dropped* (pushes its picks down, no new-season alerts). No ratings needed.
 - **My services**: choose your streaming services in Settings and filter Library, For you and Up next to what you can watch now. Library shows and Up next picks whose services aren't known for your country yet (e.g. right after changing country) stay visible.
+- **Add a show**: search TMDB (or TVmaze without a key) by title; tap a result to preview its poster, synopsis and country before adding, so same-name shows are easy to tell apart. **+ Add** adds in one tap.
 - **More like this**: each library show's sheet lists similar shows; *Coming later* on the New tab lists premieres further out (each can be skipped from its sheet); cards show status and season count (e.g. *Canceled · 1 season*).
 - **Any country**: a show's sheet lets you switch country to see where it streams, and lists the countries where your own services carry it.
 - **Family profiles**: each person picks their profile and opens it with a PIN; libraries, Up next, votes and settings are separate. Needs the `STORE` KV namespace.

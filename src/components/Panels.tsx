@@ -89,12 +89,13 @@ export function ImportPanel({ tmdb, region, onDone }: { tmdb: Tmdb | null; regio
 
 /* ------------------------------------------------------------------ Add a show */
 
-interface Hit { key: string; title: string; year?: number; poster?: string; load: () => Promise<Show> }
+interface Hit { key: string; title: string; year?: number; poster?: string; big?: string; overview?: string; country?: string; load: () => Promise<Show> }
 
 export function AddShow({ tmdb, region, owned, onAdd }: { tmdb: Tmdb | null; region: string; owned: Set<string>; onAdd: (s: Show) => void }) {
   const [q, setQ] = useState('')
   const [hits, setHits] = useState<Hit[]>([])
   const [busy, setBusy] = useState<string>()
+  const [open, setOpen] = useState<string>()
   const ref = useRef<HTMLInputElement>(null)
   useEffect(() => ref.current?.focus(), [])
 
@@ -106,7 +107,7 @@ export function AddShow({ tmdb, region, owned, onAdd }: { tmdb: Tmdb | null; reg
         if (tmdb) {
           const { results } = await tmdb(`/search/tv?query=${encodeURIComponent(q)}`)
           if (live) setHits(results.slice(0, 12).map((r: any): Hit => ({
-            key: `tmdb:${r.id}`, title: r.name, year: +r.first_air_date?.slice(0, 4) || undefined, poster: img(r.poster_path, 'w154'),
+            key: `tmdb:${r.id}`, title: r.name, year: +r.first_air_date?.slice(0, 4) || undefined, poster: img(r.poster_path, 'w154'), big: img(r.poster_path, 'w342'), overview: r.overview || undefined, country: r.origin_country?.join(', ') || undefined,
             load: async () => {
               const s = await tmdbDetails(tmdb, r.id, { id: `tmdb:${r.id}`, title: r.name, kind: 'series', genres: [] }, (await probeTmdb(tmdb)) ?? {}, region)
               return { ...s, id: s.imdbId ?? s.id }
@@ -115,7 +116,7 @@ export function AddShow({ tmdb, region, owned, onAdd }: { tmdb: Tmdb | null; reg
         } else {
           const res = await (await fetch(`https://api.tvmaze.com/search/shows?q=${encodeURIComponent(q)}`)).json()
           if (live) setHits(res.slice(0, 12).map(({ show: t }: any): Hit => ({
-            key: t.externals?.imdb ?? `tvmaze:${t.id}`, title: t.name, year: +t.premiered?.slice(0, 4) || undefined, poster: t.image?.medium,
+            key: t.externals?.imdb ?? `tvmaze:${t.id}`, title: t.name, year: +t.premiered?.slice(0, 4) || undefined, poster: t.image?.medium, big: t.image?.medium, overview: stripTags(t.summary) || undefined, country: t.network?.country?.code ?? t.webChannel?.country?.code ?? undefined,
             load: async () => ({ id: t.externals?.imdb ?? `tvmaze:${t.id}`, imdbId: t.externals?.imdb ?? undefined, title: t.name, kind: 'series', year: +t.premiered?.slice(0, 4) || undefined, genres: t.genres ?? [], overview: stripTags(t.summary), poster: t.image?.medium, backdrop: t.image?.original, network: t.network?.name ?? t.webChannel?.name }),
           })))
         }
@@ -132,13 +133,24 @@ export function AddShow({ tmdb, region, owned, onAdd }: { tmdb: Tmdb | null; reg
         {hits.map(h => {
           const have = owned.has(h.key)
           return (
-            <li key={h.key}>
-              <button disabled={have || !!busy} onClick={async () => { setBusy(h.key); try { onAdd(await h.load()) } finally { setBusy(undefined) } }}
-                className="flex w-full items-center gap-4 rounded-xl p-2 text-left transition hover:bg-paper/8 disabled:opacity-50">
-                <span className="h-16 w-11 shrink-0 overflow-hidden rounded-md bg-paper/10">{h.poster && <img src={h.poster} alt="" className="h-full w-full object-cover" />}</span>
-                <span className="min-w-0 flex-1"><span className="block truncate font-medium">{h.title}</span><span className="num text-xs text-dim">{h.year ?? '—'}</span></span>
-                <span className="eyebrow pr-2">{have ? 'In library' : busy === h.key ? 'Adding…' : '+ Add'}</span>
-              </button>
+            <li key={h.key} className={`rounded-xl transition ${open === h.key ? 'bg-paper/8' : ''}`}>
+              <div className="flex items-center gap-3 p-2">
+                {/* Row tap previews (two posters with one name are hard to tell apart); the Add button adds in one tap. */}
+                <button aria-expanded={open === h.key} onClick={() => setOpen(open === h.key ? undefined : h.key)}
+                  className="flex min-w-0 flex-1 items-center gap-4 rounded-lg text-left transition hover:opacity-80">
+                  <span className="h-16 w-11 shrink-0 overflow-hidden rounded-md bg-paper/10">{h.poster && <img src={h.poster} alt="" className="h-full w-full object-cover" />}</span>
+                  <span className="min-w-0 flex-1"><span className="block truncate font-medium">{h.title}</span><span className="num text-xs text-dim">{[h.year ?? 'Unaired', h.country].filter(Boolean).join(' · ')}</span></span>
+                </button>
+                <Btn primary={!have} disabled={have || !!busy} onClick={async () => { setBusy(h.key); try { onAdd(await h.load()) } finally { setBusy(undefined) } }} className="shrink-0">
+                  {have ? 'In library' : busy === h.key ? 'Adding…' : '+ Add'}
+                </Btn>
+              </div>
+              {open === h.key && (
+                <div className="flex gap-4 px-2 pb-3">
+                  {h.big && <img src={h.big} alt={`${h.title} poster`} className="w-28 shrink-0 self-start rounded-lg" />}
+                  <p className="text-sm text-paper/80">{h.overview ?? 'No synopsis available.'}</p>
+                </div>
+              )}
             </li>
           )
         })}
