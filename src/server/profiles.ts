@@ -1,4 +1,4 @@
-// Family profiles, server side: list, create, unlock with a PIN, sign out. Used by functions/api/profiles and functions/api/store.
+// Family profiles, server side: list, create, edit, unlock with a PIN, sign out. Used by functions/api/profiles and functions/api/store.
 // Profiles live in KV under `profiles`. The owner (first profile) keeps the original unprefixed keys; others use `p:<id>:<key>`.
 
 export interface Profile { id: string; name: string; avatar: string; owner?: boolean; salt: string; hash: string }
@@ -35,6 +35,13 @@ export async function profileFromCookie(secret: string, cookie: string | null, n
 // Throws on a KV error or corrupt JSON: treating that as "no profiles" would open the owner's data to anyone.
 export const readProfiles = async (kv: KV): Promise<Profile[]> => JSON.parse((await kv.get('profiles')) ?? '[]')
 const pub = ({ id, name, avatar, owner }: Profile): PublicProfile => ({ id, name, avatar, owner })
+/** Re-reads `profiles` just before writing and applies one change, so a slow request (PIN hashing) can't put back a stale list over another request's edit. */
+// shortcut: KV has no compare-and-swap, so two writes within the same few ms can still clash; fine for a household, use a Durable Object if that changes.
+async function saveProfiles(kv: KV, change: (ps: Profile[]) => void) {
+  const ps = await readProfiles(kv)
+  change(ps)
+  await kv.put('profiles', JSON.stringify(ps))
+}
 
 /** The KV key a synced value lives under for this profile, or null when the caller has no right to it. No profiles yet = single-user mode, as before. */
 export function storeKey(profiles: Profile[], me: string | null, key: string) {
@@ -55,7 +62,7 @@ const json = (v: unknown, status = 200, headers: Record<string, string> = {}) =>
 const cookie = (v: string, age: number) => `${PROFILE_COOKIE}=${v}; Path=/; HttpOnly; Secure; SameSite=Strict; Max-Age=${age}`
 const NAME = /^[^<>]{1,24}$/, SEED = /^(?:[a-z-]{1,20}:)?[\w-]{1,32}$/, PIN = /^\d{4,6}$/ // SEED: `style:seed`
 
-/** GET /api/profiles · POST /api/profiles (create) · POST /api/profiles/unlock · POST /api/profiles/pin (owner resets a PIN) · POST /api/profiles/logout */
+/** GET /api/profiles · POST /api/profiles (create) · POST /api/profiles/unlock · POST /api/profiles/pin (owner resets a PIN) · POST /api/profiles/me (edit own name and avatar) · POST /api/profiles/logout */
 export async function handleProfiles(request: Request, kv: KV, secret: string, now = Date.now()): Promise<Response> {
   const action = new URL(request.url).pathname.replace(/^\/api\/profiles\/?/, '')
   const profiles = await readProfiles(kv)
@@ -89,10 +96,21 @@ export async function handleProfiles(request: Request, kv: KV, secret: string, n
     const p = profiles.find(x => x.id === body.id)
     if (!p) return json({ error: 'No such profile' }, 404)
     if (!PIN.test(pin)) return json({ error: 'PIN must be 4–6 digits' }, 400)
-    p.salt = crypto.randomUUID(); p.hash = await hashPin(pin, p.salt)
-    await kv.put('profiles', JSON.stringify(profiles))
+    const salt = crypto.randomUUID(), hash = await hashPin(pin, salt)
+    await saveProfiles(kv, ps => Object.assign(ps.find(x => x.id === p.id) ?? {}, { salt, hash }))
     await kv.delete?.(`pinfail:${p.id}`)
     return json({ profile: pub(p) })
+  }
+
+  if (action === 'me') {
+    // Anyone signed in can rename themselves or change their avatar; the PIN stays (only the owner resets PINs).
+    const p = profiles.find(x => x.id === signedIn)
+    if (!p) return json({ error: 'Sign in to a profile first' }, 401)
+    const name = String(body.name ?? '').trim(), avatar = String(body.avatar ?? '')
+    if (!NAME.test(name) || !SEED.test(avatar)) return json({ error: 'Name (up to 24 characters) and avatar are required' }, 400)
+    if (profiles.some(x => x.id !== p.id && x.name.toLowerCase() === name.toLowerCase())) return json({ error: 'That name is taken' }, 400)
+    await saveProfiles(kv, ps => Object.assign(ps.find(x => x.id === p.id) ?? {}, { name, avatar }))
+    return json({ profile: pub({ ...p, name, avatar }) })
   }
 
   if (!action) {
@@ -104,7 +122,7 @@ export async function handleProfiles(request: Request, kv: KV, secret: string, n
     if (profiles.some(p => p.name.toLowerCase() === name.toLowerCase())) return json({ error: 'That name is taken' }, 400)
     const salt = crypto.randomUUID()
     const p: Profile = { id: crypto.randomUUID().slice(0, 8), name, avatar, salt, hash: await hashPin(pin, salt), ...(profiles.length ? {} : { owner: true }) }
-    await kv.put('profiles', JSON.stringify([...profiles, p]))
+    await saveProfiles(kv, ps => { ps.push(p) })
     // Creating the owner signs you in; adding someone else leaves you as you are.
     return json({ profile: pub(p) }, 201, p.owner ? { 'set-cookie': cookie(await signProfile(secret, p.id, now), DAYS * 86400) } : {})
   }

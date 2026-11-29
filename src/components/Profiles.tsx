@@ -37,11 +37,13 @@ export const Loading = ({ label = 'Loading…' }: { label?: string }) => {
 }
 const Shell = ({ children }: { children: ReactNode }) => <main className="mx-auto grid min-h-dvh max-w-xl place-items-center px-5 py-10">{children}</main>
 
-/** Name, avatar and PIN. Used for the first (owner) profile and when the owner adds someone. */
-export function ProfileForm({ first, onDone }: { first?: boolean; onDone: (p: PublicProfile) => void }) {
-  const [name, setName] = useState('')
-  const [style, setStyle] = useState<Style>('notionists')
-  const [options, setOptions] = useState(seeds)
+/** Name, avatar and PIN. Used for the first (owner) profile and when the owner adds someone; with `edit`, changes your own name and avatar (no PIN). */
+export function ProfileForm({ first, edit, onDone }: { first?: boolean; edit?: PublicProfile; onDone: (p: PublicProfile) => void }) {
+  // A saved avatar is `style:seed`, or a bare seed for an older Lorelei one.
+  const [curStyle, curSeed] = edit ? (edit.avatar.includes(':') ? edit.avatar.split(':', 2) : ['lorelei', edit.avatar]) : []
+  const [name, setName] = useState(edit?.name ?? '')
+  const [style, setStyle] = useState<Style>(curStyle && curStyle in STYLES ? curStyle as Style : 'notionists')
+  const [options, setOptions] = useState(() => curSeed ? [curSeed, ...seeds().slice(1)] : seeds())
   const [seed, setSeed] = useState(options[0])
   const avatar = `${style}:${seed}`
   const [pin, setPin] = useState('')
@@ -49,13 +51,13 @@ export function ProfileForm({ first, onDone }: { first?: boolean; onDone: (p: Pu
   const [busy, setBusy] = useState(false)
   const submit = async (e: React.FormEvent) => {
     e.preventDefault(); setBusy(true); setErr('')
-    try { onDone((await post('', { name, avatar, pin })).profile) } catch (x) { setErr((x as Error).message) } finally { setBusy(false) }
+    try { onDone((await (edit ? post('/me', { name, avatar }) : post('', { name, avatar, pin }))).profile) } catch (x) { setErr((x as Error).message) } finally { setBusy(false) }
   }
   return (
     <form onSubmit={submit} className="w-full space-y-6">
       <div>
-        <h2 className="display text-4xl">{first ? 'Create your profile' : 'Add a profile'}</h2>
-        <p className="mt-2 text-sm text-dim">{first ? 'Your current library, Up next and settings become yours. Set a PIN so only you can open it; then you can add family members.' : 'Their profile starts empty, with its own PIN. Nothing is shared between profiles.'}</p>
+        <h2 className="display text-4xl">{edit ? 'Edit profile' : first ? 'Create your profile' : 'Add a profile'}</h2>
+        <p className="mt-2 text-sm text-dim">{edit ? 'Change your name or avatar. Your library, PIN and settings stay as they are.' : first ? 'Your current library, Up next and settings become yours. Set a PIN so only you can open it; then you can add family members.' : 'Their profile starts empty, with its own PIN. Nothing is shared between profiles.'}</p>
       </div>
       <label className="block space-y-2"><span className="text-sm font-medium">Name</span>
         <input value={name} onChange={e => setName(e.target.value)} maxLength={24} required className="min-h-11 w-full rounded-xl bg-ink-2/70 px-4 ring-1 ring-line focus:outline-none focus:ring-2 focus:ring-cue" />
@@ -74,11 +76,11 @@ export function ProfileForm({ first, onDone }: { first?: boolean; onDone: (p: Pu
           <button type="button" onClick={() => { const n = seeds(); setOptions(n); setSeed(n[0]) }} className="min-h-11 rounded-full px-4 text-sm text-dim ring-1 ring-line hover:text-paper">Shuffle</button>
         </div>
       </fieldset>
-      <label className="block space-y-2"><span className="text-sm font-medium">PIN <span className="text-dim">(4–6 digits)</span></span>
+      {!edit && <label className="block space-y-2"><span className="text-sm font-medium">PIN <span className="text-dim">(4–6 digits)</span></span>
         <input value={pin} onChange={e => setPin(e.target.value.replace(/\D/g, '').slice(0, 6))} inputMode="numeric" autoComplete="new-password" type="password" required minLength={4} className={pinInput} />
-      </label>
+      </label>}
       {err && <p role="alert" className="text-sm text-cut">{err}</p>}
-      <button disabled={busy} className="min-h-12 w-full rounded-full amb-bg font-medium text-ink disabled:opacity-50">{busy ? 'Saving…' : first ? 'Create and continue' : 'Add profile'}</button>
+      <button disabled={busy} className="min-h-12 w-full rounded-full amb-bg font-medium text-ink disabled:opacity-50">{busy ? 'Saving…' : edit ? 'Save changes' : first ? 'Create and continue' : 'Add profile'}</button>
     </form>
   )
 }

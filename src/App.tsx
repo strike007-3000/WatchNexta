@@ -18,7 +18,7 @@ import type { Candidate, Library, Provider, Rec, RecInfo, Show } from './lib/typ
 import { rerank } from './services/aiRecommender'
 
 type Tab = 'library' | 'seasons' | 'foryou' | 'upnext'
-type Panel = 'import' | 'add' | 'settings' | 'addProfile'
+type Panel = 'import' | 'add' | 'settings' | 'addProfile' | 'editProfile'
 // recId: a pick opened from a link, resolved against Up next / the deck once they've loaded.
 type Open = { kind: 'show'; id: string } | { kind: 'rec'; rec: Rec; from: 'deck' | 'upnext' } | { kind: 'recId'; id: number } | { kind: Panel } | null
 
@@ -39,10 +39,10 @@ const ImportPanel = lazyPanel('ImportPanel'), AddShow = lazyPanel('AddShow'), Se
 // The ambient background is blurred by 40–70px, so a 300px TMDB image looks the same as the full one at a fraction of the bytes.
 const small = (url?: string) => url?.replace(/\/t\/p\/(w\d+|original)\//, '/t/p/w300/')
 const TABS: Tab[] = ['library', 'seasons', 'foryou', 'upnext']
-const PANELS: Panel[] = ['import', 'add', 'settings', 'addProfile']
+const PANELS: Panel[] = ['import', 'add', 'settings', 'addProfile', 'editProfile']
 /**
  * `#/<tab>` plus the open sheet, so refresh, links and Back work: `/<show id>` for a library show,
- * `/~rec:<tmdb id>` for a pick, `/~settings` (or ~import, ~add, ~addProfile) for a panel.
+ * `/~rec:<tmdb id>` for a pick, `/~settings` (or ~import, ~add, ~addProfile, ~editProfile) for a panel.
  */
 const readHash = (): { tab: Tab; open: Open } => {
   const [t, raw] = location.hash.replace(/^#\/?/, '').split('/')
@@ -281,7 +281,7 @@ export default function App({ me }: { me: PublicProfile | null }) {
   // Each view gets its own title, so tabs, history and screen readers can tell them apart.
   useEffect(() => {
     const names: Record<Tab, string> = { library: 'Library', seasons: 'New seasons', foryou: 'For you', upnext: 'Up next' }
-    const panel: Record<string, string> = { settings: 'Settings', import: 'Import', add: 'Add a show', addProfile: 'Manage profiles' }
+    const panel: Record<string, string> = { settings: 'Settings', import: 'Import', add: 'Add a show', addProfile: 'Manage profiles', editProfile: 'Edit profile' }
     const sheet = openShow?.title ?? openRec?.rec.title ?? (open && panel[open.kind])
     document.title = [sheet, lib ? names[tab] : undefined, 'WatchNexta'].filter(Boolean).join(' · ')
   })
@@ -350,7 +350,7 @@ export default function App({ me }: { me: PublicProfile | null }) {
                   }}
                   className="fixed inset-auto m-0 w-52 overflow-hidden rounded-2xl border-0 bg-ink-2/95 p-1.5 text-paper shadow-2xl ring-1 ring-line backdrop-blur-xl">
                   <p className="truncate px-3 py-2 text-xs text-dim">Signed in as {me.name}</p>
-                  {[['Settings', () => setOpen({ kind: 'settings' })], ...(me.owner ? [['Manage profiles', () => setOpen({ kind: 'addProfile' })]] : []), ['Change profile', changeProfile]].map(([label, go]) => (
+                  {[['Edit profile', () => setOpen({ kind: 'editProfile' })], ['Settings', () => setOpen({ kind: 'settings' })], ...(me.owner ? [['Manage profiles', () => setOpen({ kind: 'addProfile' })]] : []), ['Change profile', changeProfile]].map(([label, go]) => (
                     <button key={label as string} role={FOCUSGROUP ? undefined : 'menuitem'} tabIndex={-1} onClick={() => { menuRef.current?.hidePopover(); (go as () => void)() }} className="block min-h-11 w-full rounded-xl px-3 text-left text-sm hover:bg-paper/10 focus-visible:bg-paper/10">{label as string}</button>
                   ))}
                 </div>
@@ -517,6 +517,10 @@ export default function App({ me }: { me: PublicProfile | null }) {
           <ResetPin />
         </div>
       </Sheet>
+      {me && <Sheet open={open?.kind === 'editProfile'} onClose={close} label="Edit profile">
+        {/* Reload (without the sheet in the URL) so the header, picker and menu all pick up the new name and avatar. */}
+        <div className="px-5 pb-10 pt-5 md:px-8"><ProfileForm key={me.id + me.avatar} edit={me} onDone={() => { history.replaceState(null, '', location.href.replace('/~editProfile', '')); location.reload() }} /></div>
+      </Sheet>}
       <Sheet open={open?.kind === 'settings'} onClose={close} label="Settings">
         <SettingsPanel owner={!me || !!me.owner} providerNames={[...new Set([...shows.flatMap(s => providersIn(s, region, lib?.region) ?? []), ...Object.values(recInfo).filter(i => i.r === region).flatMap(i => i.p)].map(p => p.name))].sort()} s={{ ...settings, region }} set={setSettings} hasProxy={hasProxy} local={!!localLib} onRematch={tmdb ? rematch : undefined}
           onResetDismissed={() => { const n = dismissed.length; setDismissed([]); return n }} onClear={() => { setLocalLib(null); close() }}
