@@ -2,6 +2,11 @@
 
 All notable changes to WatchNexta. Newest first.
 
+## 2026-11-29
+
+### Changed
+- Server sync now batches changes for 60 s (was 10 s) and retries every 60 s, so bulk-adding shows stays under KV's 1,000 free writes a day. Changes still upload straight away when the tab is hidden.
+
 ## 2026-11-28
 
 ### Changed
