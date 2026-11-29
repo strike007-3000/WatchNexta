@@ -1,4 +1,4 @@
-// Family profiles, server side: list, create, unlock with a PIN, sign out. Used by functions/api/profiles and functions/api/store.
+// Family profiles, server side: list, create, edit, unlock with a PIN, sign out. Used by functions/api/profiles and functions/api/store.
 // Profiles live in KV under `profiles`. The owner (first profile) keeps the original unprefixed keys; others use `p:<id>:<key>`.
 
 export interface Profile { id: string; name: string; avatar: string; owner?: boolean; salt: string; hash: string }
@@ -55,7 +55,7 @@ const json = (v: unknown, status = 200, headers: Record<string, string> = {}) =>
 const cookie = (v: string, age: number) => `${PROFILE_COOKIE}=${v}; Path=/; HttpOnly; Secure; SameSite=Strict; Max-Age=${age}`
 const NAME = /^[^<>]{1,24}$/, SEED = /^(?:[a-z-]{1,20}:)?[\w-]{1,32}$/, PIN = /^\d{4,6}$/ // SEED: `style:seed`
 
-/** GET /api/profiles · POST /api/profiles (create) · POST /api/profiles/unlock · POST /api/profiles/pin (owner resets a PIN) · POST /api/profiles/logout */
+/** GET /api/profiles · POST /api/profiles (create) · POST /api/profiles/unlock · POST /api/profiles/pin (owner resets a PIN) · POST /api/profiles/me (edit own name and avatar) · POST /api/profiles/logout */
 export async function handleProfiles(request: Request, kv: KV, secret: string, now = Date.now()): Promise<Response> {
   const action = new URL(request.url).pathname.replace(/^\/api\/profiles\/?/, '')
   const profiles = await readProfiles(kv)
@@ -92,6 +92,18 @@ export async function handleProfiles(request: Request, kv: KV, secret: string, n
     p.salt = crypto.randomUUID(); p.hash = await hashPin(pin, p.salt)
     await kv.put('profiles', JSON.stringify(profiles))
     await kv.delete?.(`pinfail:${p.id}`)
+    return json({ profile: pub(p) })
+  }
+
+  if (action === 'me') {
+    // Anyone signed in can rename themselves or change their avatar; the PIN stays (only the owner resets PINs).
+    const p = profiles.find(x => x.id === signedIn)
+    if (!p) return json({ error: 'Sign in to a profile first' }, 401)
+    const name = String(body.name ?? '').trim(), avatar = String(body.avatar ?? '')
+    if (!NAME.test(name) || !SEED.test(avatar)) return json({ error: 'Name (up to 24 characters) and avatar are required' }, 400)
+    if (profiles.some(x => x.id !== p.id && x.name.toLowerCase() === name.toLowerCase())) return json({ error: 'That name is taken' }, 400)
+    p.name = name; p.avatar = avatar
+    await kv.put('profiles', JSON.stringify(profiles))
     return json({ profile: pub(p) })
   }
 

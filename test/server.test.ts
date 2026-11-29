@@ -86,6 +86,13 @@ test('profiles: owner first, PIN unlock with lockout, each profile sees only its
   const kc2 = cookieOf(await call('/unlock', { id: kid.id, pin: '2222' }))
   assert.equal(await profileFromCookie('s', kc2), kid.id, 'reset keeps the profile id, so its data stays attached')
 
+  assert.equal((await call('/me', { name: 'Kiddo', avatar: 'thumbs:c3' })).status, 401, 'editing needs a signed-in profile')
+  assert.equal((await call('/me', { name: 'shreyas', avatar: 'thumbs:c3' }, kc2)).status, 400, "can't take another profile's name")
+  assert.equal((await call('/me', { name: 'Kiddo', avatar: '<x>' }, kc2)).status, 400, 'avatar must be a style:seed')
+  assert.deepEqual((await (await call('/me', { name: 'Kiddo', avatar: 'thumbs:c3' }, kc2)).json()).profile, { id: kid.id, name: 'Kiddo', avatar: 'thumbs:c3' })
+  assert.equal((await call('/unlock', { id: kid.id, pin: '2222' })).status, 200, 'editing keeps the PIN')
+  assert.equal(storeKey(await readProfiles(kv), kid.id, 'wc:library'), `p:${kid.id}:wc:library`, 'and the data')
+
   m.set('profiles', '{corrupt')
   await assert.rejects(readProfiles(kv), 'corrupt profiles fail closed instead of reading as single-user')
 })

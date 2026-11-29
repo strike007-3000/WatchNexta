@@ -4,6 +4,9 @@ All notable changes to WatchNexta. Newest first.
 
 ## 2026-11-29
 
+### Added
+- Edit profile: everyone can change their own name and avatar from the avatar menu → Edit profile (`POST /api/profiles/me`). The PIN, library and settings stay as they are.
+
 ### Changed
 - Add a show: tapping a result now expands a preview with a larger poster, synopsis and country; the Add button is a bigger, separate one-tap button. Rows show country next to the year, and "Unaired" instead of a dash.
 - Server sync now batches changes for 60 s (was 10 s) and retries every 60 s, so bulk-adding shows stays under KV's 1,000 free writes a day. Changes still upload straight away when the tab is hidden.
