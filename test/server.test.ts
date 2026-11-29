@@ -47,6 +47,8 @@ test('mergeLibrary folds duplicates within one import and across exports', async
   const bridged = mergeLibrary(null, lib([s('tt5', { yourRating: 7 }), s('tmdb:5', { tmdbId: 5 }), s('tt5', { tmdbId: 5 })]))
   assert.equal(bridged.shows.length, 1, 'a record with both ids folds the two partial copies')
   assert.equal(bridged.shows[0].yourRating, 7)
+  const hand = mergeLibrary(lib([s('tt7', { addedAt: '2026-11-29T10:00:00.000Z' })]), lib([s('tt7', { title: 'Re-imported' })]))
+  assert.equal(hand.shows[0].addedAt, '2026-11-29T10:00:00.000Z', 'an import keeps the date a show was added by hand')
 })
 
 test('profiles: owner first, PIN unlock with lockout, each profile sees only its own keys', async () => {

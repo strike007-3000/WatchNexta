@@ -39,6 +39,7 @@ export interface Show {
   recs?: Candidate[]
   status?: string // TMDB: Returning Series, Ended, Canceled…
   seasons?: number
+  addedAt?: string // ISO date-time, set when added by hand (imports have none)
   vote?: 1 | -1 // 👍 counts double for recommendations; 👎 = dropped: votes against its picks, no season alerts
 }
 

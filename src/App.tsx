@@ -23,7 +23,7 @@ type Panel = 'import' | 'add' | 'settings' | 'addProfile' | 'editProfile'
 type Open = { kind: 'show'; id: string } | { kind: 'rec'; rec: Rec; from: 'deck' | 'upnext' } | { kind: 'recId'; id: number } | { kind: Panel } | null
 
 const recToShow = (r: Rec): Show => ({ id: `tmdb:${r.tmdbId}`, tmdbId: r.tmdbId, title: r.title, kind: 'series', year: r.year, genres: r.genres, tmdbRating: r.rating, overview: r.overview, poster: r.poster, backdrop: r.backdrop })
-const SORTS = { rating: 'Top rated', year: 'Newest', title: 'A–Z' } as const
+const SORTS = { rating: 'Top rated', year: 'Newest', added: 'Recently added', title: 'A–Z' } as const
 const score = (s: Show) => s.yourRating ?? s.imdbRating ?? s.tmdbRating ?? 0
 const MOODS = ['Short & finished', 'Light & funny', 'Dark thriller', 'Hidden gem']
 const WEEK = 7 * 864e5
@@ -161,7 +161,7 @@ export default function App({ me }: { me: PublicProfile | null }) {
   const importLib = (l: Library) => setLocalLib(cur => mergeLibrary(cur ?? siteLib, l))
   // Replaces any copy already in the library (same id or TMDB id) and clears it from Up next.
   const addShow = (s: Show) => {
-    saveShows(cur => [s, ...cur.filter(x => x.id !== s.id && (!s.tmdbId || x.tmdbId !== s.tmdbId))])
+    saveShows(cur => [{ ...s, addedAt: new Date().toISOString() }, ...cur.filter(x => x.id !== s.id && (!s.tmdbId || x.tmdbId !== s.tmdbId))])
     if (s.tmdbId) setUpNext(u => u.filter(x => x.tmdbId !== s.tmdbId))
   }
   // Looks up TMDB ids for shows imported without one (e.g. via TVmaze), so they get recommendations and season checks.
@@ -188,7 +188,7 @@ export default function App({ me }: { me: PublicProfile | null }) {
 
   const visible = useMemo(() => {
     const out = shows.filter(s => pass(s, f) && (!mineOn || maybeOnSvc(providersIn(s, region, lib?.region))))
-    return out.sort(sort === 'title' ? (a, b) => a.title.localeCompare(b.title) : sort === 'year' ? (a, b) => (b.year ?? 0) - (a.year ?? 0) : (a, b) => score(b) - score(a))
+    return out.sort(sort === 'title' ? (a, b) => a.title.localeCompare(b.title) : sort === 'year' ? (a, b) => (b.year ?? 0) - (a.year ?? 0) : sort === 'added' ? (a, b) => (b.addedAt ?? '').localeCompare(a.addedAt ?? '') : (a, b) => score(b) - score(a))
   }, [shows, f, sort, mineOn, mine, region, lib?.region]) // eslint-disable-line react-hooks/exhaustive-deps -- onSvc reads mine
 
   const allRecs = useMemo(() => {
@@ -387,7 +387,7 @@ export default function App({ me }: { me: PublicProfile | null }) {
                 className="min-h-11 flex-1 rounded-full bg-ink-2/70 px-5 text-[15px] ring-1 ring-line backdrop-blur placeholder:text-dim focus:outline-none focus:ring-2 focus:ring-cue sm:max-w-xs" />
               <div className="flex rounded-full bg-ink-2/70 p-1 ring-1 ring-line" role="group" aria-label="Sort">
                 {(Object.keys(SORTS) as (keyof typeof SORTS)[]).map(k => (
-                  <button key={k} onClick={() => setSort(k)} aria-pressed={sort === k} className={`min-h-11 rounded-full px-3.5 text-sm transition ${sort === k ? 'bg-paper text-ink' : 'text-paper/70 hover:text-paper'}`}>{SORTS[k]}</button>
+                  <button key={k} onClick={() => setSort(k)} aria-pressed={sort === k} className={`min-h-11 whitespace-nowrap rounded-full px-3.5 text-sm transition ${sort === k ? 'bg-paper text-ink' : 'text-paper/70 hover:text-paper'}`}>{k === 'added' ? <><span className="sm:hidden">Added</span><span className="hidden sm:inline">{SORTS[k]}</span></> : SORTS[k]}</button>
                 ))}
               </div>
               {servicesChip}
