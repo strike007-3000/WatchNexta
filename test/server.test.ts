@@ -93,6 +93,14 @@ test('profiles: owner first, PIN unlock with lockout, each profile sees only its
   assert.equal((await call('/unlock', { id: kid.id, pin: '2222' })).status, 200, 'editing keeps the PIN')
   assert.equal(storeKey(await readProfiles(kv), kid.id, 'wc:library'), `p:${kid.id}:wc:library`, 'and the data')
 
+  // Another request adds a profile after this one read the list: the edit must not drop it.
+  const before = m.get('profiles')!, late = { id: 'late', name: 'Late', avatar: 'x', salt: 's', hash: 'h' }
+  const racy = { ...kv, get: async (k: string) => { if (k === 'profiles' && m.get(k) === before) { m.set(k, JSON.stringify([...JSON.parse(before), late])); return before } return kv.get(k) } }
+  await handleProfiles(new Request('https://x/api/profiles/me', { method: 'POST', body: JSON.stringify({ name: 'Kid', avatar: 'thumbs:c3' }), headers: { cookie: kc2 } }), racy, 's')
+  const after = await readProfiles(kv)
+  assert.ok(after.some(p => p.id === 'late'), 'a profile added mid-request survives an edit')
+  assert.equal(after.find(p => p.id === kid.id)?.name, 'Kid')
+
   m.set('profiles', '{corrupt')
   await assert.rejects(readProfiles(kv), 'corrupt profiles fail closed instead of reading as single-user')
 })

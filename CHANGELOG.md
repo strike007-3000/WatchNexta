@@ -11,6 +11,9 @@ All notable changes to WatchNexta. Newest first.
 - Add a show: tapping a result now expands a preview with a larger poster, synopsis and country; the Add button is a bigger, separate one-tap button. Rows show country next to the year, and "Unaired" instead of a dash.
 - Server sync now batches changes for 60 s (was 10 s) and retries every 60 s, so bulk-adding shows stays under KV's 1,000 free writes a day. Changes still upload straight away when the tab is hidden.
 
+### Fixed
+- Profile changes no longer overwrite each other: creating a profile, resetting a PIN and editing a profile re-read the profile list just before saving, so one can't put back a stale list and undo another made a moment earlier.
+
 ## 2026-11-28
 
 ### Changed
