@@ -41,8 +41,8 @@ const PENDING = (key: string) => `pending:${key}`
 const timers: Record<string, ReturnType<typeof setTimeout>> = {}
 const version: Record<string, number> = {}
 const queued: Record<string, () => void> = {}
-/** Debounced upload: 10 s batches swipes into one KV write (the free plan allows 1,000 writes a day). Retries every 10 s until the server accepts it. */
-function scheduleSync(key: string, v: unknown, delay = 10_000) {
+/** Debounced upload: 60 s batches swipes into one KV write (the free plan allows 1,000 writes a day). Retries every 60 s until the server accepts it. */
+function scheduleSync(key: string, v: unknown, delay = 60_000) {
   clearTimeout(timers[key])
   const mine = version[key] = (version[key] ?? 0) + 1
   const run = () => { delete queued[key]; remotePut(key, v).then(
@@ -51,7 +51,7 @@ function scheduleSync(key: string, v: unknown, delay = 10_000) {
       // The pending flag stays, so this profile re-uploads its local copy next time it opens.
       if (e instanceof ProfileChanged) return console.warn(`Not syncing ${key}: another tab switched profile`)
       if (version[key] !== mine) return // a newer value is queued and will carry this change; retrying would overwrite it
-      console.warn(`Could not sync ${key}, retrying:`, e); scheduleSync(key, v, 10_000)
+      console.warn(`Could not sync ${key}, retrying:`, e); scheduleSync(key, v, 60_000)
     },
   ) }
   queued[key] = run
