@@ -49,9 +49,9 @@ function hslToRgb(h: number, s: number, l: number) {
 
 /** Full-bleed blurred backdrop of the focused show; its colour becomes --amb for the whole UI. */
 export function Ambient({ image: next, title: nextTitle }: { image?: string; title?: string }) {
-  // Settle before swapping: scrolling the grid on touch changes focus every few frames, and each swap repaints a full-screen blur.
+  // Settle before swapping: sweeping the cursor across the grid changes focus every ~300 ms, and each swap fades a full-screen blur and retints the page.
   const [{ image, title }, setShown] = useState({ image: next, title: nextTitle })
-  useEffect(() => { const t = setTimeout(() => setShown({ image: next, title: nextTitle }), 180); return () => clearTimeout(t) }, [next, nextTitle])
+  useEffect(() => { const t = setTimeout(() => setShown({ image: next, title: nextTitle }), 450); return () => clearTimeout(t) }, [next, nextTitle])
   useEffect(() => {
     let live = true
     posterColor(image, title ?? '').then(c => { if (live) document.documentElement.style.setProperty('--amb', c) })
@@ -69,9 +69,9 @@ export function Ambient({ image: next, title: nextTitle }: { image?: string; tit
             crossOrigin="anonymous"
             initial={{ opacity: 0 }}
             animate={{ opacity: 0.8 }}
-            exit={{ opacity: 0 }}
+            exit={{ opacity: 0, transition: { duration: 0.25 } }}
             transition={{ duration: 0.6, ease: [0.22, 1, 0.36, 1] }}
-            className="absolute inset-0 h-full w-full scale-115 object-cover will-change-[opacity] blur-[40px] saturate-150 md:blur-[70px]"
+            className="absolute -left-[7.5%] -top-[7.5%] h-1/4 w-1/4 origin-top-left scale-[4.6] object-cover will-change-[opacity] blur-[10px] saturate-150 md:blur-[18px]"
           />
         )}
       </AnimatePresence>
