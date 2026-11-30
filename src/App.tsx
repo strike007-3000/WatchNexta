@@ -366,7 +366,7 @@ export default function App({ me }: { me: PublicProfile | null }) {
           <section className="mx-auto grid min-h-[80dvh] max-w-5xl items-center gap-10 py-10 md:grid-cols-[1.1fr_1fr]">
             <div>
               <p className="eyebrow mb-5">Your next series, from your own history</p>
-              <h1 className="display text-[clamp(3.5rem,11vw,8.5rem)]">What you watched<br />picks <span className="amb-text">what's next.</span></h1>
+              <h1 className="display text-[clamp(3.5rem,11vw,8.5rem)]">What you watched<br />picks <span className="amb-text">what's next</span></h1>
               <p className="mt-6 max-w-md text-lg text-paper/70">Import your IMDb history to see your taste laid out, then swipe through series picked from the shows you already love.</p>
             </div>
             <div className="rounded-card bg-ink-2/80 ring-1 ring-line backdrop-blur-xl"><ImportPanel tmdb={tmdb} region={region} onDone={l => setLocalLib(l)} /></div>
@@ -377,7 +377,7 @@ export default function App({ me }: { me: PublicProfile | null }) {
               <p className="eyebrow mb-4">Your library</p>
               <h1 className="display max-w-5xl text-[clamp(3rem,9vw,4.5rem)]">
                 <span className="num amb-text" style={{ fontFamily: 'inherit' }}>{shows.length}</span> series.{' '}
-                {topGenres.length > 0 && <span className="text-paper/45">Mostly {topGenres.slice(0, -1).join(', ')}{topGenres.length > 1 ? ' & ' : ''}{topGenres.at(-1)}.</span>}
+                {topGenres.length > 0 && <span className="text-paper/45">Mostly {topGenres.slice(0, -1).join(', ')}{topGenres.length > 1 ? ' & ' : ''}{topGenres.at(-1)}</span>}
               </h1>
             </section>
             <div className="mb-6 rounded-card bg-ink-2/55 px-5 py-3 ring-1 ring-line backdrop-blur-xl md:px-8 md:py-4">
@@ -385,7 +385,7 @@ export default function App({ me }: { me: PublicProfile | null }) {
             </div>
             <div className="mb-6 flex flex-wrap items-center gap-3">
               <input value={f.q} onChange={e => setF({ ...f, q: e.target.value })} placeholder="Find a title" aria-label="Find a title"
-                className="min-h-11 flex-1 rounded-full bg-ink-2/70 px-5 text-[15px] ring-1 ring-line backdrop-blur placeholder:text-dim focus:outline-none focus:ring-2 focus:ring-cue sm:max-w-xs" />
+                className="min-h-11 flex-1 rounded-full bg-ink-2/70 px-5 text-base ring-1 ring-line backdrop-blur placeholder:text-dim focus:outline-none focus:ring-2 focus:ring-cue sm:max-w-xs" />
               <div className="flex rounded-full bg-ink-2/70 p-1 ring-1 ring-line" role="group" aria-label="Sort">
                 {(Object.keys(SORTS) as (keyof typeof SORTS)[]).map(k => (
                   <button key={k} onClick={() => setSort(k)} aria-pressed={sort === k} className={`min-h-11 whitespace-nowrap rounded-full px-3.5 text-sm transition ${sort === k ? 'bg-paper text-ink' : 'text-paper/70 hover:text-paper'}`}>{k === 'added' ? <><span className="sm:hidden">Added</span><span className="hidden sm:inline">{SORTS[k]}</span></> : SORTS[k]}</button>
@@ -399,7 +399,7 @@ export default function App({ me }: { me: PublicProfile | null }) {
         ) : tab === 'seasons' ? (
           <section className="pt-10">
             <p className="eyebrow mb-4">New seasons</p>
-            <h1 className="display mb-10 text-[clamp(3rem,9vw,4.5rem)]">Back <span className="amb-text">on air.</span></h1>
+            <h1 className="display mb-10 text-[clamp(3rem,9vw,4.5rem)]">Back <span className="amb-text">on air</span></h1>
             {away.length > 0 && <>
               <h2 className="eyebrow mb-4">While you were away <span className="text-dim">· since {new Date(visits.prev + 'T00:00').toLocaleDateString(undefined, { month: 'short', day: 'numeric' })}</span></h2>
               <div className="mb-12"><PosterGrid tiles={seasonTiles(away)} onFocus={onFocus} onOpen={id => setOpen({ kind: 'show', id })} /></div>
@@ -416,7 +416,7 @@ export default function App({ me }: { me: PublicProfile | null }) {
           <section className="grid gap-6 md:grid-cols-[1fr_minmax(0,28rem)] pt-6 md:gap-16 md:pt-10">
             <div className="md:sticky md:top-28 md:self-start">
               <p className="eyebrow mb-4">For you</p>
-              <h1 className="display text-[clamp(3rem,9vw,4.5rem)]">Your next<br className="hidden md:block" /> <span className="amb-text">binge.</span></h1>
+              <h1 className="display text-[clamp(3rem,9vw,4.5rem)]">Your next<br className="hidden md:block" /> <span className="amb-text">binge</span></h1>
               <p className="mt-5 hidden max-w-sm text-paper/70 md:block">Picked from what people who watched your shows went on to watch. Swipe right to save to Up next, left to skip.</p>
               {servicesChip && <div className="mt-5">{servicesChip}</div>}
               {!recs.length && !tmdb && <p className="mt-4 max-w-sm text-sm text-cue">{import.meta.env.PROD ? "Recommendations can't load right now. Try again in a little while." : 'Recommendations need TMDB. Add a free read access token in Settings, then re-import.'}</p>}

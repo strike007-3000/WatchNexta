@@ -73,7 +73,7 @@ export function Detail({ show, tmdb, region, why, actions, footer, more, onMore,
 
         {actions}
 
-        {s.overview && <p className="max-w-prose text-[15px] leading-relaxed text-paper/80">{s.overview}</p>}
+        {s.overview && <p className="max-w-prose text-base leading-relaxed text-paper/80">{s.overview}</p>}
 
         <div className="space-y-3">
           <h3 className="eyebrow">Ratings</h3>

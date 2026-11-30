@@ -22,7 +22,7 @@ const regions = (() => {
     return codes.flatMap(c => { const n = !/^(AA|Q[M-Z]|X[A-Z]|ZZ|EU|EZ|UN)$/.test(c) && dn.of(c); return n ? [[c, n] as const] : [] }).sort((a, b) => a[1].localeCompare(b[1]))
   } catch { return [] }
 })()
-const input = 'w-full min-h-11 rounded-xl bg-ink/70 px-3.5 text-[15px] ring-1 ring-line placeholder:text-dim focus:outline-none focus:ring-2 focus:ring-cue'
+const input = 'w-full min-h-11 rounded-xl bg-ink/70 px-3.5 text-base ring-1 ring-line placeholder:text-dim focus:outline-none focus:ring-2 focus:ring-cue'
 
 /* ------------------------------------------------------------------ Import */
 
@@ -61,7 +61,7 @@ export function ImportPanel({ tmdb, region, onDone }: { tmdb: Tmdb | null; regio
     <div className="space-y-6 p-6 md:p-8">
       <header className="pr-10">
         <h2 className="display text-5xl">Bring your history</h2>
-        <p className="mt-3 text-[15px] text-paper/75">Export any IMDb list (watch history, watchlist or ratings) as CSV and drop it here, or drop a WatchNexta JSON export. Imports are added to your current library. Your file is read in this browser and never uploaded.</p>
+        <p className="mt-3 text-base text-paper/75">Export any IMDb list (watch history, watchlist or ratings) as CSV and drop it here, or drop a WatchNexta JSON export. Imports are added to your current library. Your file is read in this browser and never uploaded.</p>
       </header>
 
       {progress ? (
@@ -192,7 +192,7 @@ export function SettingsPanel({ s, set, hasProxy, onResetDismissed, onExport, on
               {!regions.some(([c]) => c === s.region) && <option value={s.region}>{s.region}</option>}
               {regions.map(([c, n]) => <option key={c} value={c}>{n}</option>)}
             </select>
-          ) : <input className={`${input} num uppercase`} maxLength={2} value={s.region} onChange={e => set({ ...s, region: e.target.value.toUpperCase() })} />}
+          ) : <input className={`${input} num`} maxLength={2} value={s.region} onChange={e => set({ ...s, region: e.target.value.toUpperCase() })} />}
         </Field>
         {providerNames.length > 0 && <fieldset className="space-y-2">
           <legend className="text-sm font-medium">My services</legend>

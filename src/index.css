@@ -31,12 +31,12 @@ body { min-height: 100dvh; overscroll-behavior-y: none; }
 
 .display { font-family: var(--font-display); font-variation-settings: "wdth" 75, "opsz" 96; letter-spacing: -0.02em; line-height: 0.92; }
 .num { font-family: var(--font-mono); font-variant-numeric: tabular-nums; }
-.eyebrow { font-family: var(--font-mono); font-size: 0.6875rem; letter-spacing: 0.14em; text-transform: uppercase; color: var(--color-dim); }
+.eyebrow { font-family: var(--font-mono); font-size: 0.6875rem; letter-spacing: 0.02em; color: var(--color-dim); }
 
 :focus-visible { outline: 2px solid rgb(var(--amb)); outline-offset: 3px; border-radius: 6px; }
 
 /* The cue light: a glow in the focused show's colour. */
-@utility cue-glow { box-shadow: 0 0 0 1px rgb(var(--amb) / 0.55), 0 18px 50px -12px rgb(var(--amb) / 0.6); }
+@utility cue-glow { box-shadow: 0 0 0 1px rgb(var(--amb) / 0.55), 0 8px 24px -8px rgb(0 0 0 / 0.5); }
 @utility amb-text { color: rgb(var(--amb)); transition: color 0.8s; }
 @utility amb-bg { background-color: rgb(var(--amb)); transition: background-color 0.8s; }
 

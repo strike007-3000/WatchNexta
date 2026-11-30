@@ -23,7 +23,7 @@ export const Avatar = ({ seed, size = 40 }: { seed: string; size?: number }) => 
 /** Signs out of the profile (not the site) and goes back to the picker. A reload keeps one profile's state from leaking into the next. */
 export const changeProfile = () => post('/logout').finally(() => location.reload())
 
-const pinInput = 'min-h-12 w-full rounded-xl bg-ink-2/70 px-4 text-center text-2xl tracking-[0.5em] ring-1 ring-line focus:outline-none focus:ring-2 focus:ring-cue num'
+const pinInput = 'min-h-12 w-full rounded-lg bg-ink-2/70 px-4 text-center text-2xl tracking-[0.5em] ring-1 ring-line focus:outline-none focus:ring-2 focus:ring-cue num'
 /** Shown while profiles or the library load, so the first paint isn't an empty page. */
 export const Loading = ({ label = 'Loading…' }: { label?: string }) => {
   // Appears only after 300 ms, so a fast load doesn't flash it.
@@ -31,7 +31,7 @@ export const Loading = ({ label = 'Loading…' }: { label?: string }) => {
   useEffect(() => { const t = setTimeout(() => setShow(true), 300); return () => clearTimeout(t) }, [])
   return (
     <div role="status" aria-busy="true" className="grid min-h-[60dvh] place-items-center">
-      <span className={`flex items-center gap-3 text-sm text-dim transition-opacity ${show ? 'opacity-100' : 'opacity-0'}`}><span aria-hidden className="size-2.5 animate-pulse rounded-full amb-bg" />{label}</span>
+      <span className={`flex items-center gap-3 text-sm text-dim transition-opacity ${show ? 'opacity-100' : 'opacity-0'}`}><span aria-hidden className="size-2.5 rounded-full amb-bg" />{label}</span>
     </div>
   )
 }

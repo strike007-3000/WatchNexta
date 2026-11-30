@@ -75,7 +75,7 @@ export function Ambient({ image: next, title: nextTitle }: { image?: string; tit
           />
         )}
       </AnimatePresence>
-      <div className="absolute inset-0 transition-[background] duration-1000" style={{ background: 'radial-gradient(120% 80% at 50% -10%, rgb(var(--amb) / 0.22), transparent 60%), linear-gradient(to bottom, color-mix(in srgb, var(--color-ink) 15%, transparent), color-mix(in srgb, var(--color-ink) 55%, transparent) 30%, var(--color-ink) 55%)' }} />
+      <div className="absolute inset-0 transition-[background] duration-1000" style={{ background: 'radial-gradient(120% 80% at 50% -10%, rgb(var(--amb) / 0.1), transparent 60%), linear-gradient(to bottom, color-mix(in srgb, var(--color-ink) 15%, transparent), color-mix(in srgb, var(--color-ink) 55%, transparent) 30%, var(--color-ink) 55%)' }} />
       {/* film grain, so large blurred areas don't band; desktop only, the blend is costly on phones */}
       <svg className="absolute inset-0 hidden h-full w-full opacity-[0.07] mix-blend-overlay md:block"><filter id="g"><feTurbulence baseFrequency="0.9" numOctaves="2" /></filter><rect width="100%" height="100%" filter="url(#g)" /></svg>
     </div>
