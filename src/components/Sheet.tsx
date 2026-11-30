@@ -41,12 +41,12 @@ export function Sheet({ open, onClose, label, children, wide }: { open: boolean;
           onCancel={e => { e.preventDefault(); onClose() }}
           className="fixed inset-0 m-0 h-dvh max-h-none w-full max-w-none overflow-hidden overscroll-contain border-0 bg-transparent p-0 text-paper outline-none backdrop:bg-transparent"
         >
-          <motion.div className="absolute inset-0 bg-ink/60 backdrop-blur-sm" onClick={onClose} initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} />
+          <motion.div className="absolute inset-0 bg-ink/70" onClick={onClose} initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} />
           <motion.div
             initial={from}
             animate={{ x: 0, y: 0 }}
             exit={from}
-            transition={{ type: 'spring', damping: 34, stiffness: 320 }}
+            transition={{ duration: 0.45, ease: [0.22, 1, 0.36, 1] }}
             drag={desktop ? false : 'y'}
             dragControls={drag}
             dragListener={false}
@@ -55,8 +55,8 @@ export function Sheet({ open, onClose, label, children, wide }: { open: boolean;
             onDragEnd={(_, i) => { if (i.offset.y > 120 || i.velocity.y > 600) onClose() }}
             className={
               desktop
-                ? `absolute inset-y-0 right-0 flex w-full ${wide ? 'max-w-2xl' : 'max-w-lg'} flex-col overflow-hidden border-l border-line bg-ink-2/95 shadow-2xl backdrop-blur-xl`
-                : 'absolute inset-x-0 bottom-0 flex max-h-[92dvh] flex-col overflow-hidden rounded-t-card border-t border-line bg-ink-2/95 shadow-2xl backdrop-blur-xl'
+                ? `absolute inset-y-0 right-0 flex w-full ${wide ? 'max-w-2xl' : 'max-w-lg'} flex-col overflow-hidden border-l border-line bg-ink-2 shadow-2xl`
+                : 'absolute inset-x-0 bottom-0 flex max-h-[92dvh] flex-col overflow-hidden rounded-t-card border-t border-line bg-ink-2 shadow-2xl'
             }
           >
             {!desktop && (

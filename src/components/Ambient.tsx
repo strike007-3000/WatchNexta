@@ -67,11 +67,11 @@ export function Ambient({ image: next, title: nextTitle }: { image?: string; tit
             src={image}
             alt=""
             crossOrigin="anonymous"
-            initial={{ opacity: 0, scale: 1.25 }}
-            animate={{ opacity: 0.8, scale: 1.15 }}
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 0.8 }}
             exit={{ opacity: 0 }}
-            transition={{ duration: 1.1, ease: [0.22, 1, 0.36, 1] }}
-            className="absolute inset-0 h-full w-full object-cover blur-[40px] saturate-150 md:blur-[70px]"
+            transition={{ duration: 0.6, ease: [0.22, 1, 0.36, 1] }}
+            className="absolute inset-0 h-full w-full scale-115 object-cover will-change-[opacity] blur-[40px] saturate-150 md:blur-[70px]"
           />
         )}
       </AnimatePresence>
