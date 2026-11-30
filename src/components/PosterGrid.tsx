@@ -30,7 +30,7 @@ export function PosterGrid({ tiles, onFocus, onOpen, empty }: { tiles: Tile[]; o
             transition={{ duration: 0.4, ease: [0.22, 1, 0.36, 1], delay: i < 24 ? i * 0.012 : 0 }}>
             <button onClick={() => onOpen(t.key)} onMouseEnter={() => onFocus(t.key)} onFocus={() => onFocus(t.key)}
               className="group block w-full text-left" aria-label={`${t.title}${t.year ? `, ${t.year}` : ''}`}>
-              <div className="relative aspect-[2/3] overflow-hidden rounded-xl bg-paper/5 ring-1 ring-line transition-[transform,box-shadow] duration-300 ease-out-quint group-hover:-translate-y-1.5 motion-reduce:group-hover:translate-y-0 group-hover:cue-glow group-focus-visible:cue-glow group-active:scale-[0.97]">
+              <div className="relative aspect-[2/3] overflow-hidden rounded-xl bg-paper/5 ring-1 ring-line transition-transform duration-300 ease-out-quint group-hover:-translate-y-1.5 motion-reduce:group-hover:translate-y-0 group-hover:cue-glow group-focus-visible:cue-glow group-active:scale-[0.97]">
                 {/* title placeholder shows while the poster loads, or when there is none */}
                 <div aria-hidden className="display flex h-full items-end bg-paper/5 p-3 text-xl">{t.title}</div>
                 {t.poster && <img src={t.poster} srcSet={srcSet(t.poster)} sizes="(min-width: 1280px) 190px, (min-width: 768px) 22vw, 33vw" alt="" loading={i < 12 ? 'eager' : 'lazy'} fetchPriority={i < 6 ? 'high' : undefined} decoding="async" className="absolute inset-0 h-full w-full object-cover transition-transform duration-500 ease-out-quint" />}
