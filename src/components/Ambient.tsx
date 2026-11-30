@@ -49,9 +49,9 @@ function hslToRgb(h: number, s: number, l: number) {
 
 /** Full-bleed blurred backdrop of the focused show; its colour becomes --amb for the whole UI. */
 export function Ambient({ image: next, title: nextTitle }: { image?: string; title?: string }) {
-  // Settle before swapping: sweeping the cursor across the grid changes focus every ~300 ms, and each swap fades a full-screen blur and retints the page.
+  // Settle before swapping: scrolling the grid on touch changes focus every few frames, and each swap repaints a full-screen blur.
   const [{ image, title }, setShown] = useState({ image: next, title: nextTitle })
-  useEffect(() => { const t = setTimeout(() => setShown({ image: next, title: nextTitle }), 450); return () => clearTimeout(t) }, [next, nextTitle])
+  useEffect(() => { const t = setTimeout(() => setShown({ image: next, title: nextTitle }), 180); return () => clearTimeout(t) }, [next, nextTitle])
   useEffect(() => {
     let live = true
     posterColor(image, title ?? '').then(c => { if (live) document.documentElement.style.setProperty('--amb', c) })
@@ -67,15 +67,15 @@ export function Ambient({ image: next, title: nextTitle }: { image?: string; tit
             src={image}
             alt=""
             crossOrigin="anonymous"
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 0.8 }}
-            exit={{ opacity: 0, transition: { duration: 0.25 } }}
-            transition={{ duration: 0.6, ease: [0.22, 1, 0.36, 1] }}
-            className="absolute -left-[7.5%] -top-[7.5%] h-1/4 w-1/4 origin-top-left scale-[4.6] object-cover will-change-[opacity] blur-[10px] saturate-150 md:blur-[18px]"
+            initial={{ opacity: 0, scale: 1.25 }}
+            animate={{ opacity: 0.8, scale: 1.15 }}
+            exit={{ opacity: 0 }}
+            transition={{ duration: 1.1, ease: [0.22, 1, 0.36, 1] }}
+            className="absolute inset-0 h-full w-full object-cover blur-[40px] saturate-150 md:blur-[70px]"
           />
         )}
       </AnimatePresence>
-      <div className="absolute inset-0 transition-[background] duration-1000" style={{ background: 'radial-gradient(120% 80% at 50% -10%, rgb(var(--amb) / 0.1), transparent 60%), linear-gradient(to bottom, color-mix(in srgb, var(--color-ink) 15%, transparent), color-mix(in srgb, var(--color-ink) 55%, transparent) 30%, var(--color-ink) 55%)' }} />
+      <div className="absolute inset-0 transition-[background] duration-1000" style={{ background: 'radial-gradient(120% 80% at 50% -10%, rgb(var(--amb) / 0.22), transparent 60%), linear-gradient(to bottom, color-mix(in srgb, var(--color-ink) 15%, transparent), color-mix(in srgb, var(--color-ink) 55%, transparent) 30%, var(--color-ink) 55%)' }} />
       {/* film grain, so large blurred areas don't band; desktop only, the blend is costly on phones */}
       <svg className="absolute inset-0 hidden h-full w-full opacity-[0.07] mix-blend-overlay md:block"><filter id="g"><feTurbulence baseFrequency="0.9" numOctaves="2" /></filter><rect width="100%" height="100%" filter="url(#g)" /></svg>
     </div>

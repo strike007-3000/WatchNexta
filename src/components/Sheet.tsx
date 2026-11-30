@@ -46,7 +46,7 @@ export function Sheet({ open, onClose, label, children, wide }: { open: boolean;
             initial={from}
             animate={{ x: 0, y: 0 }}
             exit={from}
-            transition={{ duration: 0.5, ease: [0.32, 0.72, 0, 1] }}
+            transition={{ duration: 0.65, ease: [0.4, 0, 0.2, 1] }}
             drag={desktop ? false : 'y'}
             dragControls={drag}
             dragListener={false}
