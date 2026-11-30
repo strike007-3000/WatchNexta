@@ -106,7 +106,7 @@ export function TasteDNA({ shows, f, set, shown }: { shows: Show[]; f: Filters; 
             const on = f.genres.includes(g)
             return (
               <button key={g} onClick={() => set({ ...f, genres: toggle(f.genres, g) })} aria-pressed={on} disabled={!n && !on}
-                className={`flex min-h-9 items-center gap-2 rounded-full border px-3.5 text-sm transition-all disabled:opacity-25 ${on ? 'amb-bg border-transparent text-ink' : 'border-line bg-paper/[0.04] hover:border-paper/30 hover:bg-paper/10'}`}>
+                className={`flex min-h-9 items-center gap-2 rounded-full border px-3.5 text-sm transition-colors disabled:opacity-25 ${on ? 'amb-bg border-transparent text-ink' : 'border-line bg-paper/[0.04] hover:border-paper/30 hover:bg-paper/10'}`}>
                 {g}<span className={`num text-[11px] ${on ? 'text-ink/70' : 'text-dim'}`}>{n}</span>
               </button>
             )

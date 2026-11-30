@@ -27,13 +27,13 @@ export function PosterGrid({ tiles, onFocus, onOpen, empty }: { tiles: Tile[]; o
           <motion.li key={t.key} data-key={t.key} layout={small ? 'position' : false}
             className="[contain-intrinsic-size:auto_320px] [content-visibility:auto]"
             initial={small ? { opacity: 0, scale: 0.92 } : false} animate={{ opacity: 1, scale: 1 }} exit={{ opacity: 0, scale: 0.92 }}
-            transition={{ type: 'spring', damping: 30, stiffness: 300, delay: i < 24 ? i * 0.012 : 0 }}>
+            transition={{ duration: 0.4, ease: [0.22, 1, 0.36, 1], delay: i < 24 ? i * 0.012 : 0 }}>
             <button onClick={() => onOpen(t.key)} onMouseEnter={() => onFocus(t.key)} onFocus={() => onFocus(t.key)}
               className="group block w-full text-left" aria-label={`${t.title}${t.year ? `, ${t.year}` : ''}`}>
-              <div className="relative aspect-[2/3] overflow-hidden rounded-xl bg-paper/5 ring-1 ring-line transition-all duration-300 ease-out-quint group-hover:-translate-y-1.5 motion-reduce:group-hover:translate-y-0 group-hover:cue-glow group-focus-visible:cue-glow group-active:scale-[0.97]">
+              <div className="relative aspect-[2/3] overflow-hidden rounded-xl bg-paper/5 ring-1 ring-line transition-[transform,box-shadow] duration-300 ease-out-quint group-hover:-translate-y-1.5 motion-reduce:group-hover:translate-y-0 group-hover:cue-glow group-focus-visible:cue-glow group-active:scale-[0.97]">
                 {/* title placeholder shows while the poster loads, or when there is none */}
-                <div aria-hidden className="display flex h-full items-end bg-gradient-to-br from-paper/10 to-transparent p-3 text-xl">{t.title}</div>
-                {t.poster && <img src={t.poster} srcSet={srcSet(t.poster)} sizes="(min-width: 1280px) 190px, (min-width: 768px) 22vw, 33vw" alt="" loading={i < 12 ? 'eager' : 'lazy'} fetchPriority={i < 6 ? 'high' : undefined} decoding="async" className="absolute inset-0 h-full w-full object-cover transition-transform duration-500 ease-out-quint group-hover:scale-105" />}
+                <div aria-hidden className="display flex h-full items-end bg-paper/5 p-3 text-xl">{t.title}</div>
+                {t.poster && <img src={t.poster} srcSet={srcSet(t.poster)} sizes="(min-width: 1280px) 190px, (min-width: 768px) 22vw, 33vw" alt="" loading={i < 12 ? 'eager' : 'lazy'} fetchPriority={i < 6 ? 'high' : undefined} decoding="async" className="absolute inset-0 h-full w-full object-cover transition-transform duration-500 ease-out-quint" />}
                 {(t.mine ?? t.rating) != null && (
                   <span className={`num absolute left-2 top-2 rounded-md px-1.5 py-0.5 text-[11px] ${t.mine ? 'amb-bg text-ink' : 'bg-ink/85 text-paper'}`}>
                     {t.mine ?? t.rating!.toFixed(1)}
@@ -41,7 +41,7 @@ export function PosterGrid({ tiles, onFocus, onOpen, empty }: { tiles: Tile[]; o
                 )}
                 {t.badge && <span className="eyebrow absolute bottom-2 left-2 rounded bg-ink/85 px-1.5 py-0.5 !text-paper">{t.badge}</span>}
               </div>
-              <p className="mt-2 line-clamp-2 text-[13px] font-medium leading-tight text-paper/90">{t.title}</p>
+              <p className="mt-2 line-clamp-2 text-sm font-medium leading-tight text-paper/90">{t.title}</p>
               {(t.sub ?? t.year) && <p className={`num text-[11px] ${t.sub ? 'amb-text' : 'text-dim'}`}>{t.sub ?? t.year}</p>}
             </button>
           </motion.li>
