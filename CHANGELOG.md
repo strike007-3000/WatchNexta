@@ -6,6 +6,7 @@ All notable changes to WatchNexta. Newest first.
 
 ### Changed
 
+- Detail sheet opens slower: 0.7 s slide, 0.5 s backdrop fade.
 - Poster hover no longer churns the background: the ambient poster waits 450 ms of rest before swapping, old layers fade out in 0.25 s so they don't stack, and the blur is drawn at quarter size and scaled up (about 16x less GPU work).
 - Smoother poster hover and detail sheet: the background poster only fades (no scale animation, 0.6 s), tiles animate transform only, and the sheet slides in on a 0.45 s ease instead of a stiff spring, without backdrop blur.
 - UI polish: quieter poster hover (no coloured glow, no image zoom), softer ambient wash, sentence-case eyebrow labels, no trailing periods on headlines, static loading dot, tween instead of spring for the poster grid entrance, font sizes on the type scale.
