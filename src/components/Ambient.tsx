@@ -67,15 +67,15 @@ export function Ambient({ image: next, title: nextTitle }: { image?: string; tit
             src={image}
             alt=""
             crossOrigin="anonymous"
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 0.8 }}
+            initial={{ opacity: 0, scale: 1.25 }}
+            animate={{ opacity: 0.8, scale: 1.15 }}
             exit={{ opacity: 0 }}
-            transition={{ duration: 0.6, ease: [0.22, 1, 0.36, 1] }}
-            className="absolute inset-0 h-full w-full scale-115 object-cover will-change-[opacity] blur-[40px] saturate-150 md:blur-[70px]"
+            transition={{ duration: 1.1, ease: [0.22, 1, 0.36, 1] }}
+            className="absolute inset-0 h-full w-full object-cover blur-[40px] saturate-150 md:blur-[70px]"
           />
         )}
       </AnimatePresence>
-      <div className="absolute inset-0 transition-[background] duration-1000" style={{ background: 'radial-gradient(120% 80% at 50% -10%, rgb(var(--amb) / 0.1), transparent 60%), linear-gradient(to bottom, color-mix(in srgb, var(--color-ink) 15%, transparent), color-mix(in srgb, var(--color-ink) 55%, transparent) 30%, var(--color-ink) 55%)' }} />
+      <div className="absolute inset-0 transition-[background] duration-1000" style={{ background: 'radial-gradient(120% 80% at 50% -10%, rgb(var(--amb) / 0.22), transparent 60%), linear-gradient(to bottom, color-mix(in srgb, var(--color-ink) 15%, transparent), color-mix(in srgb, var(--color-ink) 55%, transparent) 30%, var(--color-ink) 55%)' }} />
       {/* film grain, so large blurred areas don't band; desktop only, the blend is costly on phones */}
       <svg className="absolute inset-0 hidden h-full w-full opacity-[0.07] mix-blend-overlay md:block"><filter id="g"><feTurbulence baseFrequency="0.9" numOctaves="2" /></filter><rect width="100%" height="100%" filter="url(#g)" /></svg>
     </div>
