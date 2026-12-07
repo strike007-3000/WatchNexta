@@ -1,21 +1,21 @@
 import { useEffect, useState } from 'react'
 import type { Tmdb } from '../lib/enrich'
-import { caughtUp, epsOf, finish, jump, left, next, orDefault, type Eps, type Progress } from '../lib/progress'
+import { back, caughtUp, epsOf, finish, jump, left, next, orDefault, type Eps, type Progress } from '../lib/progress'
 
 const date = (d: string) => new Date(d + 'T00:00').toLocaleDateString(undefined, { month: 'short', day: 'numeric' })
 
 /** "Watched up to" tracker for one library show. Episode counts come from TMDB when there is a token; without it the steps still work, just without season ends. */
 export function ProgressPanel({ tmdbId, ended, value: saved, onChange, tmdb, upTo }: { upTo?: number; tmdbId?: number; ended: boolean; value?: Progress; onChange: (p?: Progress, quiet?: boolean) => void; tmdb: Tmdb | null }) {
+  const [open, setOpen] = useState(false)
   const [eps, setEps] = useState<Eps>({ counts: {} })
   useEffect(() => {
-    setEps({ counts: {} })
+    setEps({ counts: {} }); setOpen(false)
     if (!tmdb || !tmdbId) return
     let live = true
     tmdb(`/tv/${tmdbId}`).then(d => live && setEps(epsOf(d)), () => {}) // counts are a nicety; stepping works without them
     return () => { live = false }
   }, [tmdb, tmdbId])
 
-  const [open, setOpen] = useState(false)
   const value = orDefault(saved, eps, upTo)
   if (!value) return (
     <section aria-labelledby="pg" className="space-y-3">
@@ -64,6 +64,10 @@ export function ProgressPanel({ tmdbId, ended, value: saved, onChange, tmdb, upT
           </div>
           <span className="text-sm text-dim">Tap the last episode you watched.</span>
         </div>
+      )}
+      {!seasons.length && !n && (
+        // No episode list (no TMDB): step back instead of picking.
+        <button onClick={() => onChange(back(value, eps))} className="btn btn-2">Back one episode</button>
       )}
       {n ? (n <= 30 ? (
         // Tap an episode to say you've watched up to it; tap the last watched one again to unwatch it. Same look as the rating scale.

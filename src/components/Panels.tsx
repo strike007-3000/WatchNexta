@@ -11,7 +11,7 @@ export interface Settings { tmdbToken?: string; region: string; ai: AiSettings; 
 const Btn = ({ primary, ...p }: React.ButtonHTMLAttributes<HTMLButtonElement> & { primary?: boolean }) => (
   <button {...p} className={`btn ${primary ? 'btn-main' : 'btn-2'} ${p.className ?? ''}`} />
 )
-const ADDON = /channel|with ads/i
+const ADDON = / channel$| with ads$/i // store add-ons only; keeps "Channel 4"
 const Field = ({ label, hint, children }: { label: string; hint?: React.ReactNode; children: React.ReactNode }) => (
   <label className="block space-y-1.5"><span className="eyebrow">{label}</span>{children}{hint && <span className="block text-xs text-dim">{hint}</span>}</label>
 )
@@ -234,7 +234,7 @@ export function SettingsPanel({ s, set, hasProxy, onResetDismissed, onExport, on
       <section className="space-y-3 max-md:hidden">
         <h3 className="text-lg font-semibold">Keyboard shortcuts</h3>
         <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-2 text-sm">
-          {([['/', 'Add a show'], ['← →', 'Previous / next show in an open sheet; skip / save in For you'], ['Z', 'Undo the last swipe in For you'], ['Esc', 'Close a sheet']] as const).map(([k, v]) => (
+          {([['/', 'Add a show'], ['← →', 'Previous / next show in a library show\'s sheet; skip / save in For you'], ['Z', 'Undo the last swipe in For you'], ['Esc', 'Close a sheet']] as const).map(([k, v]) => (
             <div key={k} className="contents"><dt><kbd className="num rounded-md bg-paper/8 px-2 py-0.5 text-xs ring-1 ring-line">{k}</kbd></dt><dd className="text-paper/80">{v}</dd></div>
           ))}
         </dl>
