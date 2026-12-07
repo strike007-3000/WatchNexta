@@ -9,8 +9,9 @@ import { ask, PRESETS, presetOf, type AiSettings } from '../services/aiRecommend
 export interface Settings { tmdbToken?: string; region: string; ai: AiSettings; services?: string[] }
 
 const Btn = ({ primary, ...p }: React.ButtonHTMLAttributes<HTMLButtonElement> & { primary?: boolean }) => (
-  <button {...p} className={`min-h-11 rounded-full px-5 text-sm font-medium transition active:scale-[0.97] disabled:opacity-40 ${primary ? 'amb-bg text-ink hover:brightness-110' : 'bg-paper/8 ring-1 ring-line hover:bg-paper/15'} ${p.className ?? ''}`} />
+  <button {...p} className={`btn ${primary ? 'btn-main' : 'btn-2'} ${p.className ?? ''}`} />
 )
+const ADDON = /channel|with ads/i
 const Field = ({ label, hint, children }: { label: string; hint?: React.ReactNode; children: React.ReactNode }) => (
   <label className="block space-y-1.5"><span className="eyebrow">{label}</span>{children}{hint && <span className="block text-xs text-dim">{hint}</span>}</label>
 )
@@ -22,7 +23,7 @@ const regions = (() => {
     return codes.flatMap(c => { const n = !/^(AA|Q[M-Z]|X[A-Z]|ZZ|EU|EZ|UN)$/.test(c) && dn.of(c); return n ? [[c, n] as const] : [] }).sort((a, b) => a[1].localeCompare(b[1]))
   } catch { return [] }
 })()
-const input = 'w-full min-h-11 rounded-xl bg-ink/70 px-3.5 text-base ring-1 ring-line placeholder:text-dim focus:outline-none focus:ring-2 focus:ring-cue'
+const input = 'field w-full'
 
 /* ------------------------------------------------------------------ Import */
 
@@ -175,6 +176,9 @@ export function SettingsPanel({ s, set, hasProxy, onResetDismissed, onExport, on
   // Clearing takes a second tap within 5 s instead of a browser confirm() box.
   const [arm, setArm] = useState(false)
   useEffect(() => { if (!arm) return; const t = setTimeout(() => setArm(false), 5000); return () => clearTimeout(t) }, [arm])
+  // Store add-ons ("… Amazon Channel", "… with Ads") crowd out the real services; tucked behind a toggle unless picked.
+  const [allSvc, setAllSvc] = useState(false)
+  const addons = providerNames.filter(n => ADDON.test(n) && !s.services?.includes(n)).length
   const ai = (patch: Partial<AiSettings>) => set({ ...s, ai: { ...s.ai, ...patch } })
 
   return (
@@ -195,13 +199,14 @@ export function SettingsPanel({ s, set, hasProxy, onResetDismissed, onExport, on
           ) : <input className={`${input} num`} maxLength={2} value={s.region} onChange={e => set({ ...s, region: e.target.value.toUpperCase() })} />}
         </Field>
         {providerNames.length > 0 && <fieldset className="space-y-2">
-          <legend className="text-sm font-medium">My services</legend>
+          <legend className="eyebrow">My services</legend>
           <p className="text-sm text-dim">Pick what you subscribe to, then use “On my services” to see only shows you can watch now.</p>
           <div className="flex flex-wrap gap-2">
-            {providerNames.map(n => { const on = s.services?.includes(n); return (
+            {providerNames.filter(n => allSvc || s.services?.includes(n) || !ADDON.test(n)).map(n => { const on = s.services?.includes(n); return (
               <button key={n} type="button" aria-pressed={on} onClick={() => set({ ...s, services: on ? s.services!.filter(x => x !== n) : [...(s.services ?? []), n] })}
-                className={`min-h-10 rounded-full px-3.5 text-sm ring-1 transition ${on ? 'bg-paper text-ink ring-paper' : 'ring-line text-paper/75 hover:text-paper'}`}>{n}</button>
+                className="chip">{n}</button>
             ) })}
+            {addons > 0 && <button type="button" onClick={() => setAllSvc(v => !v)} aria-expanded={allSvc} className="btn btn-ghost text-dim">{allSvc ? 'Fewer' : `+${addons} add-on channels`}</button>}
           </div>
         </fieldset>}
       </section>
@@ -224,6 +229,15 @@ export function SettingsPanel({ s, set, hasProxy, onResetDismissed, onExport, on
             <span className="text-sm text-dim" role="status">{test}</span>
           </div>
         </>}
+      </section>
+
+      <section className="space-y-3 max-md:hidden">
+        <h3 className="text-lg font-semibold">Keyboard shortcuts</h3>
+        <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-2 text-sm">
+          {([['/', 'Add a show'], ['← →', 'Previous / next show in an open sheet; skip / save in For you'], ['Z', 'Undo the last swipe in For you'], ['Esc', 'Close a sheet']] as const).map(([k, v]) => (
+            <div key={k} className="contents"><dt><kbd className="num rounded-md bg-paper/8 px-2 py-0.5 text-xs ring-1 ring-line">{k}</kbd></dt><dd className="text-paper/80">{v}</dd></div>
+          ))}
+        </dl>
       </section>
 
       <section className="space-y-3">

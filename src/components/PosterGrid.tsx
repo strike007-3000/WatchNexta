@@ -4,7 +4,7 @@ import { useEffect, useRef } from 'react'
 /** TMDB posters come in fixed widths; let the browser pick a smaller one for small tiles. Other hosts get none. */
 export const srcSet = (url: string) => (/\/t\/p\/w\d+\//.test(url) ? ['w185', 'w342', 'w500'].map(w => `${url.replace(/\/w\d+\//, `/${w}/`)} ${w.slice(1)}w`).join(', ') : undefined)
 
-export interface Tile { key: string; title: string; year?: number; poster?: string; rating?: number; mine?: number; badge?: string; sub?: string }
+export interface Tile { key: string; title: string; year?: number; poster?: string; rating?: number; mine?: number; badge?: string; sub?: string; done?: number }
 
 /** Poster wall. Hover/focus (or scrolling a card to the middle on touch) sets the ambient show. */
 export function PosterGrid({ tiles, onFocus, onOpen, empty }: { tiles: Tile[]; onFocus: (key: string) => void; onOpen: (key: string) => void; empty?: React.ReactNode }) {
@@ -35,14 +35,15 @@ export function PosterGrid({ tiles, onFocus, onOpen, empty }: { tiles: Tile[]; o
                 <div aria-hidden className="display flex h-full items-end bg-paper/5 p-3 text-xl">{t.title}</div>
                 {t.poster && <img src={t.poster} srcSet={srcSet(t.poster)} sizes="(min-width: 1280px) 190px, (min-width: 768px) 22vw, 33vw" alt="" loading={i < 12 ? 'eager' : 'lazy'} fetchPriority={i < 6 ? 'high' : undefined} decoding="async" className="absolute inset-0 h-full w-full object-cover transition-transform duration-500 ease-out-quint group-hover:scale-105 motion-reduce:group-hover:scale-100" />}
                 {(t.mine ?? t.rating) != null && (
-                  <span className={`num absolute left-2 top-2 rounded-md px-1.5 py-0.5 text-[11px] ${t.mine ? 'amb-bg text-ink' : 'bg-ink/85 text-paper'}`}>
+                  <span className={`num absolute left-2 top-2 rounded-md px-1.5 py-0.5 text-[11px] ${t.mine ? 'bg-mine text-ink' : 'bg-ink/85 text-paper'}`}>
                     {t.mine ?? t.rating!.toFixed(1)}
                   </span>
                 )}
-                {t.badge && <span className="eyebrow absolute bottom-2 left-2 rounded bg-ink/85 px-1.5 py-0.5 !text-paper">{t.badge}</span>}
+                {t.done != null && <span aria-hidden className="absolute inset-x-0 bottom-0 h-[3px] bg-ink/60"><span className="block h-full bg-mine" style={{ width: `${Math.min(1, t.done) * 100}%` }} /></span>}
+                {t.badge && <span className="eyebrow absolute bottom-2 left-2 rounded-md bg-ink/85 px-1.5 py-0.5 !text-paper">{t.badge}</span>}
               </div>
               <p className="mt-2 line-clamp-2 text-sm font-medium leading-tight text-paper/90">{t.title}</p>
-              {(t.sub ?? t.year) && <p className={`num text-[11px] ${t.sub ? 'amb-text' : 'text-dim'}`}>{t.sub ?? t.year}</p>}
+              {(t.sub ?? t.year) && <p className={`num text-xs ${t.sub ? 'text-paper/80' : 'text-dim'}`}>{t.sub ?? t.year}</p>}
             </button>
           </motion.li>
         ))}

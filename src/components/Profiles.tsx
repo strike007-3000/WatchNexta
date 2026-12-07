@@ -23,7 +23,7 @@ export const Avatar = ({ seed, size = 40 }: { seed: string; size?: number }) => 
 /** Signs out of the profile (not the site) and goes back to the picker. A reload keeps one profile's state from leaking into the next. */
 export const changeProfile = () => post('/logout').finally(() => location.reload())
 
-const pinInput = 'min-h-12 w-full rounded-lg bg-ink-2/70 px-4 text-center text-2xl tracking-[0.5em] ring-1 ring-line focus:outline-none focus:ring-2 focus:ring-cue num'
+const pinInput = 'field num w-full min-h-12 text-center !text-2xl tracking-[0.5em]'
 /** Shown while profiles or the library load, so the first paint isn't an empty page. */
 export const Loading = ({ label = 'Loading…' }: { label?: string }) => {
   // Appears only after 300 ms, so a fast load doesn't flash it.
@@ -57,30 +57,30 @@ export function ProfileForm({ first, edit, onDone }: { first?: boolean; edit?: P
     <form onSubmit={submit} className="w-full space-y-6">
       <div>
         <h2 className="display text-4xl">{edit ? 'Edit profile' : first ? 'Create your profile' : 'Add a profile'}</h2>
-        <p className="mt-2 text-sm text-dim">{edit ? 'Change your name or avatar. Your library, PIN and settings stay as they are.' : first ? 'Your current library, Up next and settings become yours. Set a PIN so only you can open it; then you can add family members.' : 'Their profile starts empty, with its own PIN. Nothing is shared between profiles.'}</p>
+        <p className="mt-2 text-sm text-dim">{edit ? 'Change your name or avatar. Your library, PIN and settings stay as they are.' : first ? 'Your current library, watchlist and settings become yours. Set a PIN so only you can open it; then you can add family members.' : 'Their profile starts empty, with its own PIN. Nothing is shared between profiles.'}</p>
       </div>
       <label className="block space-y-2"><span className="text-sm font-medium">Name</span>
-        <input value={name} onChange={e => setName(e.target.value)} maxLength={24} required className="min-h-11 w-full rounded-xl bg-ink-2/70 px-4 ring-1 ring-line focus:outline-none focus:ring-2 focus:ring-cue" />
+        <input value={name} onChange={e => setName(e.target.value)} maxLength={24} required className="field w-full" />
       </label>
       <fieldset className="space-y-2">
         <legend className="text-sm font-medium">Avatar</legend>
         <div className="flex flex-wrap gap-2" role="group" aria-label="Avatar style">
           {(Object.keys(STYLES) as Style[]).map(s => (
-            <button key={s} type="button" onClick={() => setStyle(s)} aria-pressed={style === s} className={`min-h-10 rounded-full px-3.5 text-sm ring-1 transition ${style === s ? 'bg-paper text-ink ring-paper' : 'ring-line text-paper/75 hover:text-paper'}`}>{STYLES[s]}</button>
+            <button key={s} type="button" onClick={() => setStyle(s)} aria-pressed={style === s} className="chip">{STYLES[s]}</button>
           ))}
         </div>
         <div className="flex flex-wrap items-center gap-3">
           {options.map((s, i) => (
             <button key={s} type="button" onClick={() => setSeed(s)} aria-pressed={seed === s} aria-label={`${STYLES[style]} avatar ${i + 1} of ${options.length}`} className={`rounded-full p-0.5 ring-2 transition ${seed === s ? 'ring-cue' : 'ring-transparent hover:ring-line'}`}><Avatar seed={`${style}:${s}`} size={52} /></button>
           ))}
-          <button type="button" onClick={() => { const n = seeds(); setOptions(n); setSeed(n[0]) }} className="min-h-11 rounded-full px-4 text-sm text-dim ring-1 ring-line hover:text-paper">Shuffle</button>
+          <button type="button" onClick={() => { const n = seeds(); setOptions(n); setSeed(n[0]) }} className="btn btn-ghost">Shuffle</button>
         </div>
       </fieldset>
       {!edit && <label className="block space-y-2"><span className="text-sm font-medium">PIN <span className="text-dim">(4–6 digits)</span></span>
         <input value={pin} onChange={e => setPin(e.target.value.replace(/\D/g, '').slice(0, 6))} inputMode="numeric" autoComplete="new-password" type="password" required minLength={4} className={pinInput} />
       </label>}
       {err && <p role="alert" className="text-sm text-cut">{err}</p>}
-      <button disabled={busy} className="min-h-12 w-full rounded-full amb-bg font-medium text-ink disabled:opacity-50">{busy ? 'Saving…' : edit ? 'Save changes' : first ? 'Create and continue' : 'Add profile'}</button>
+      <button disabled={busy} className="btn btn-main min-h-12 w-full">{busy ? 'Saving…' : edit ? 'Save changes' : first ? 'Create and continue' : 'Add profile'}</button>
     </form>
   )
 }
@@ -101,7 +101,7 @@ export function ResetPin() {
     <form onSubmit={submit} className="w-full space-y-4">
       <div><h2 className="display text-3xl">Reset a PIN</h2><p className="mt-2 text-sm text-dim">For a forgotten PIN. Their library stays as it is.</p></div>
       <label className="block space-y-2"><span className="text-sm font-medium">Profile</span>
-        <select value={id} onChange={e => setId(e.target.value)} className="min-h-11 w-full rounded-xl bg-ink-2/70 px-4 ring-1 ring-line focus:outline-none focus:ring-2 focus:ring-cue">
+        <select value={id} onChange={e => setId(e.target.value)} className="field w-full">
           {profiles.map(p => <option key={p.id} value={p.id}>{p.name}</option>)}
         </select>
       </label>
@@ -109,7 +109,7 @@ export function ResetPin() {
         <input value={pin} onChange={e => setPin(e.target.value.replace(/\D/g, '').slice(0, 6))} inputMode="numeric" autoComplete="new-password" type="password" required minLength={4} className={pinInput} />
       </label>
       {msg && <p role="status" className="text-sm text-dim">{msg}</p>}
-      <button disabled={busy || !id || pin.length < 4} className="min-h-12 w-full rounded-full ring-1 ring-line font-medium disabled:opacity-50">{busy ? 'Saving…' : 'Set new PIN'}</button>
+      <button disabled={busy || !id || pin.length < 4} className="btn btn-2 min-h-12 w-full">{busy ? 'Saving…' : 'Set new PIN'}</button>
     </form>
   )
 }
@@ -129,8 +129,8 @@ function Unlock({ p, onBack }: { p: PublicProfile; onBack: () => void }) {
         <input autoFocus value={pin} onChange={e => setPin(e.target.value.replace(/\D/g, '').slice(0, 6))} inputMode="numeric" autoComplete="current-password" type="password" className={pinInput} />
       </label>
       {err && <p role="alert" className="text-sm text-cut">{err}</p>}
-      <button disabled={busy || pin.length < 4} className="min-h-12 w-full rounded-full amb-bg font-medium text-ink disabled:opacity-50">{busy ? 'Checking…' : 'Open'}</button>
-      <button type="button" onClick={onBack} className="min-h-11 text-sm text-dim hover:text-paper">Back to profiles</button>
+      <button disabled={busy || pin.length < 4} className="btn btn-main min-h-12 w-full">{busy ? 'Checking…' : 'Open'}</button>
+      <button type="button" onClick={onBack} className="btn btn-ghost">Back to profiles</button>
     </form>
   )
 }
@@ -154,7 +154,7 @@ export function ProfileGate({ children }: { children: (me: PublicProfile | null)
   if (state === 'error') return (
     <Shell><div role="alert" className="space-y-4 text-center">
       <p>Couldn't reach profiles. Your library stays locked until they load.</p>
-      <button onClick={() => { setState(null); setTries(t => t + 1) }} className="min-h-12 rounded-full amb-bg px-6 font-medium text-ink">Try again</button>
+      <button onClick={() => { setState(null); setTries(t => t + 1) }} className="btn btn-main min-h-12 px-6">Try again</button>
     </div></Shell>
   )
   const me = state.profiles.find(p => p.id === state.me)

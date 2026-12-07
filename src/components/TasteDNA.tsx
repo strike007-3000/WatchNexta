@@ -28,7 +28,8 @@ export function TasteDNA({ shows, f, set, shown }: { shows: Show[]; f: Filters; 
   const di = (d: number) => { const i = decades.findIndex(x => x >= d); return i < 0 ? decades.length - 1 : i }
   const setDec = (a: number, b: number) => set({ ...f, decades: a === decades[0] && b === decades.at(-1) ? null : [a, b] })
   const active = f.ratings.length || f.genres.length || f.decades || f.q
-  const [open, setOpen] = useState(() => matchMedia('(min-width: 768px) and (min-height: 900px)').matches) // open only where posters still show below it
+  const [open, setOpen] = useState(false) // closed by default so posters lead; the summary row says what's applied
+  const [allG, setAllG] = useState(false)
   const reduce = useReducedMotion()
   const bodyId = useId()
   const rs = [...f.ratings].sort((a, b) => a - b)
@@ -37,15 +38,15 @@ export function TasteDNA({ shows, f, set, shown }: { shows: Show[]; f: Filters; 
   return (
     <section aria-label="Taste DNA filters">
       <div className="flex items-center gap-2">
-      <button onClick={() => setOpen(o => !o)} aria-expanded={open} aria-controls={bodyId} className="flex min-h-10 min-w-0 flex-1 items-center gap-3 text-left">
+      <button onClick={() => setOpen(o => !o)} aria-expanded={open} aria-controls={bodyId} className="flex min-h-11 min-w-0 flex-1 items-center gap-3 text-left">
         <span className="eyebrow shrink-0">Filters</span>
         <span className="min-w-0 flex-1 truncate text-sm text-paper/80">
           {active ? <>{summary.join(' · ')}{summary.length ? ' · ' : ''}<span className="num text-paper">{shown}</span> of <span className="num">{shows.length}</span></> : <>All <span className="num">{shows.length}</span> shows</>}
         </span>
-        {summary.length > 0 && <span className="num grid size-6 shrink-0 place-items-center rounded-full amb-bg text-[11px] text-ink" aria-label={`${summary.length} filters active`}>{summary.length}</span>}
+        {summary.length > 0 && <span className="num grid size-6 shrink-0 place-items-center rounded-full bg-paper text-[11px] text-ink" aria-label={`${summary.length} filters active`}>{summary.length}</span>}
         <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" className={`shrink-0 transition-transform ${open ? 'rotate-180' : ''}`} aria-hidden><path d="M4 6l4 4 4-4" /></svg>
       </button>
-      {active ? <button onClick={() => set({ ...NO_FILTERS, genreMode: f.genreMode })} aria-label="Clear all filters" title="Clear all filters" className="grid size-10 shrink-0 place-items-center rounded-full text-paper/70 hover:bg-paper/10 hover:text-paper">
+      {active ? <button onClick={() => set({ ...NO_FILTERS, genreMode: f.genreMode })} aria-label="Clear all filters" title="Clear all filters" className="grid size-11 shrink-0 place-items-center rounded-full text-paper/70 hover:bg-paper/10 hover:text-paper">
         <svg width="12" height="12" viewBox="0 0 14 14" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" aria-hidden><path d="M2 2l10 10M12 2L2 12" /></svg>
       </button> : null}
       </div>
@@ -56,7 +57,7 @@ export function TasteDNA({ shows, f, set, shown }: { shows: Show[]; f: Filters; 
       <div>
         <div className="mb-3 flex items-baseline justify-between">
           <h2 className="eyebrow">{rated ? 'Your ratings + IMDb' : 'IMDb rating'} · tap to filter</h2>
-          {f.ratings.length > 0 && <button className="eyebrow amb-text hover:underline" onClick={() => set({ ...f, ratings: [] })}>Clear</button>}
+          {f.ratings.length > 0 && <button className="eyebrow link !text-paper" onClick={() => set({ ...f, ratings: [] })}>Clear</button>}
         </div>
         <div className="flex h-28 items-end gap-1.5" role="group" aria-label="Filter by rating">
           {hist.slice(1).map((n, i) => {
@@ -65,9 +66,9 @@ export function TasteDNA({ shows, f, set, shown }: { shows: Show[]; f: Filters; 
               <button key={r} onClick={() => set({ ...f, ratings: toggle(f.ratings, r) })} aria-pressed={on} aria-label={`Rating ${r}: ${n} shows`}
                 className="group flex h-full flex-1 flex-col items-center justify-end gap-1.5">
                 <span className={`num text-[11px] transition-opacity ${n ? 'opacity-70 group-hover:opacity-100' : 'opacity-0'}`}>{n}</span>
-                <motion.span layout className={`w-full rounded-t-md transition-colors ${on ? 'amb-bg' : dim ? 'bg-paper/10' : 'bg-paper/25 group-hover:bg-paper/45'}`}
+                <motion.span layout className={`w-full rounded-t-md transition-colors ${on ? 'bg-paper' : dim ? 'bg-paper/10' : 'bg-paper/25 group-hover:bg-paper/45'}`}
                   style={{ height: `${Math.max(3, (n / max) * 100)}%` }} transition={{ type: 'spring', damping: 26, stiffness: 300 }} />
-                <span className={`num text-xs ${on ? 'amb-text' : 'text-dim'}`}>{r}</span>
+                <span className={`num text-xs ${on ? 'text-paper' : 'text-dim'}`}>{r}</span>
               </button>
             )
           })}
@@ -77,15 +78,15 @@ export function TasteDNA({ shows, f, set, shown }: { shows: Show[]; f: Filters; 
           <div className="mt-7">
             <div className="mb-3 flex items-baseline justify-between">
               <h2 className="eyebrow">Decade</h2>
-              <span className="num text-xs amb-text">{lo}s – {hi}s</span>
+              <span className="num text-xs text-paper">{lo}s – {hi}s</span>
             </div>
             <div className="relative h-6">
               <div className="absolute inset-x-0 top-1/2 h-1 -translate-y-1/2 rounded-full bg-paper/10" />
-              <div className="absolute top-1/2 h-1 -translate-y-1/2 rounded-full amb-bg" style={{ left: `${(di(lo) / (decades.length - 1)) * 100}%`, right: `${100 - (di(hi) / (decades.length - 1)) * 100}%` }} />
+              <div className="absolute top-1/2 h-1 -translate-y-1/2 rounded-full bg-paper" style={{ left: `${(di(lo) / (decades.length - 1)) * 100}%`, right: `${100 - (di(hi) / (decades.length - 1)) * 100}%` }} />
               <input type="range" className="range" aria-label="From decade" aria-valuetext={`${lo}s`} min={0} max={decades.length - 1} value={di(lo)} onChange={e => setDec(decades[Math.min(+e.target.value, di(hi))], hi)} />
               <input type="range" className="range" aria-label="To decade" aria-valuetext={`${hi}s`} min={0} max={decades.length - 1} value={di(hi)} onChange={e => { const d = decades[+e.target.value]; setDec(Math.min(d, lo), Math.max(d, lo)) }} />
             </div>
-            <div className="mt-1 flex justify-between">{decades.map(d => <span key={d} className="num text-[11px] text-dim">{String(d).slice(2)}s</span>)}</div>
+            <div className="mt-1 flex justify-between">{decades.map(d => <span key={d} className="num text-xs text-dim">{String(d).slice(2)}s</span>)}</div>
           </div>
         )}
       </div>
@@ -96,21 +97,22 @@ export function TasteDNA({ shows, f, set, shown }: { shows: Show[]; f: Filters; 
             <h2 className="eyebrow">Genres · {f.genreMode === 'any' ? 'any selected can match' : 'all selected must match'}</h2>
             <div className="flex rounded-full bg-paper/[0.06] p-0.5 ring-1 ring-line" role="group" aria-label="Genre match">
               {(['all', 'any'] as const).map(m => (
-                <button key={m} onClick={() => set({ ...f, genreMode: m })} aria-pressed={f.genreMode === m} className={`rounded-full min-h-10 px-3.5 text-xs capitalize transition ${f.genreMode === m ? 'bg-paper text-ink' : 'text-paper/70 hover:text-paper'}`}>{m}</button>
+                <button key={m} onClick={() => set({ ...f, genreMode: m })} aria-pressed={f.genreMode === m} className="chip capitalize ring-0">{m}</button>
               ))}
             </div>
           </div>
         </div>
         <div className="flex flex-wrap gap-2" role="group" aria-label="Filter by genre">
-          {genres.map(([g, n]) => {
+          {genres.filter(([g], i) => allG || i < 8 || f.genres.includes(g)).map(([g, n]) => {
             const on = f.genres.includes(g)
             return (
               <button key={g} onClick={() => set({ ...f, genres: toggle(f.genres, g) })} aria-pressed={on} disabled={!n && !on}
-                className={`flex min-h-9 items-center gap-2 rounded-full border px-3.5 text-sm transition-colors disabled:opacity-25 ${on ? 'amb-bg border-transparent text-ink' : 'border-line bg-paper/[0.04] hover:border-paper/30 hover:bg-paper/10'}`}>
-                {g}<span className={`num text-[11px] ${on ? 'text-ink/70' : 'text-dim'}`}>{n}</span>
+                className="chip">
+                {g}<span className={`num text-[11px] ${on ? 'text-ink/60' : 'text-dim'}`}>{n}</span>
               </button>
             )
           })}
+          {genres.length > 8 && <button onClick={() => setAllG(v => !v)} aria-expanded={allG} className="btn btn-ghost text-dim">{allG ? 'Fewer' : `+${genres.length - 8} more`}</button>}
         </div>
         <p className="mt-5 text-sm text-dim" aria-live="polite"><span className="num text-paper">{shown}</span> of <span className="num">{shows.length}</span> shows</p>
       </div>

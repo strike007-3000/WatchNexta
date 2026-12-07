@@ -41,12 +41,12 @@ export function Sheet({ open, onClose, label, children, wide }: { open: boolean;
           onCancel={e => { e.preventDefault(); onClose() }}
           className="fixed inset-0 m-0 h-dvh max-h-none w-full max-w-none overflow-hidden overscroll-contain border-0 bg-transparent p-0 text-paper outline-none backdrop:bg-transparent"
         >
-          <motion.div className="absolute inset-0 bg-ink/70" onClick={onClose} initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: 0.5 }} />
+          <motion.div className="absolute inset-0 bg-ink/70" onClick={onClose} initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: 0.25 }} />
           <motion.div
             initial={from}
             animate={{ x: 0, y: 0 }}
             exit={from}
-            transition={{ duration: 0.65, ease: [0.4, 0, 0.2, 1] }}
+            transition={{ duration: 0.35, ease: [0.22, 1, 0.36, 1] }}
             drag={desktop ? false : 'y'}
             dragControls={drag}
             dragListener={false}
@@ -64,7 +64,7 @@ export function Sheet({ open, onClose, label, children, wide }: { open: boolean;
                 <span className="h-1.5 w-11 rounded-full bg-paper/25" />
               </div>
             )}
-            <button onClick={onClose} aria-label="Close" className="absolute right-3 top-3 z-10 grid size-11 place-items-center rounded-full bg-ink/60 text-paper/80 backdrop-blur hover:bg-ink hover:text-paper">
+            <button onClick={onClose} aria-label="Close" className="absolute right-3 top-3 z-10 grid size-11 place-items-center rounded-full bg-ink text-paper/85 shadow-lg ring-1 ring-line hover:text-paper">
               <svg width="14" height="14" viewBox="0 0 14 14" stroke="currentColor" strokeWidth="2" strokeLinecap="round"><path d="M1 1l12 12M13 1L1 13" /></svg>
             </button>
             <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain pb-[env(safe-area-inset-bottom)]">{children}</div>

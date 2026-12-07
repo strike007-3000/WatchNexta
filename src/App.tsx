@@ -1,4 +1,5 @@
 import { AnimatePresence, motion } from 'motion/react'
+import { createPortal } from 'react-dom'
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState, type ComponentProps, type ComponentType } from 'react'
 import { Ambient } from './components/Ambient'
 import { Detail } from './components/DetailSheet'
@@ -10,6 +11,8 @@ import { Sheet } from './components/Sheet'
 import { TasteDNA } from './components/TasteDNA'
 import { NO_FILTERS, pass, type Filters } from './lib/filters'
 import { enrichShow, pool, probeTmdb, recInfoOf, tmdbClient, tmdbDetails } from './lib/enrich'
+import { progressLabel, type Progress } from './lib/progress'
+import { ProgressPanel } from './components/Progress'
 import { due, newSeasons, nextVisits, providersIn, seasonInfo, seasonLabel, today, type SeasonMap, type Visits } from './lib/seasons'
 import { mergeLibrary } from './lib/library'
 import { recommend } from './lib/score'
@@ -170,7 +173,7 @@ export default function App({ me }: { me: PublicProfile | null }) {
     const genreMap = tmdb && await probeTmdb(tmdb)
     if (!tmdb || !genreMap || !missing.length) return { found: 0, of: missing.length }
     const got = new Map((await pool(missing, 4, s => enrichShow(s, { tmdb, genreMap, region }))).filter(s => s.tmdbId).map(s => [s.id, s]))
-    if (got.size) setLocalLib(l => { const base = l ?? siteLib; return base && { ...base, shows: base.shows.map(s => { const g = got.get(s.id); return g ? { ...g, yourRating: s.yourRating, vote: s.vote } : s }) } }) // keep votes and ratings changed while TMDB answered
+    if (got.size) setLocalLib(l => { const base = l ?? siteLib; return base && { ...base, shows: base.shows.map(s => { const g = got.get(s.id); return g ? { ...g, yourRating: s.yourRating, vote: s.vote, progress: s.progress } : s }) } }) // keep votes and ratings changed while TMDB answered
     return { found: got.size, of: missing.length }
   }
   const watched = async (r: Rec) => {
@@ -271,7 +274,7 @@ export default function App({ me }: { me: PublicProfile | null }) {
     return [...c].sort((a, b) => b[1] - a[1]).slice(0, 3).map(x => x[0])
   }, [shows])
 
-  const libTiles: Tile[] = visible.map(s => ({ key: s.id, title: s.title, year: s.year, poster: s.poster, rating: s.imdbRating ?? s.tmdbRating, mine: s.yourRating, badge: s.kind === 'mini' ? 'Mini' : s.kind === 'special' ? 'Special' : undefined }))
+  const libTiles: Tile[] = visible.map(s => ({ key: s.id, title: s.title, year: s.year, poster: s.poster, rating: s.imdbRating ?? s.tmdbRating, mine: s.yourRating, sub: s.progress && progressLabel(s.progress), done: s.progress?.[2] ? s.progress[1] / s.progress[2] : undefined, badge: s.kind === 'mini' ? 'Mini' : s.kind === 'special' ? 'Special' : undefined }))
   const upTiles: Tile[] = upNext.filter(r => !mineOn || maybeOnSvc(infoHere(r.tmdbId)?.p)).map(r => ({ key: String(r.tmdbId), title: r.title, year: r.year, poster: r.poster, rating: r.rating, sub: [infoHere(r.tmdbId)?.p.find(p => mine.has(p.name))?.name, infoHere(r.tmdbId)?.st === 'Canceled' && 'Canceled'].filter(Boolean).join(' · ') || undefined }))
   const openShow = open?.kind === 'show' ? byId.get(open.id) : undefined
   const openRec = open?.kind === 'rec' ? open : open?.kind === 'recId' ? (() => {
@@ -280,7 +283,7 @@ export default function App({ me }: { me: PublicProfile | null }) {
   })() : undefined
   // Each view gets its own title, so tabs, history and screen readers can tell them apart.
   useEffect(() => {
-    const names: Record<Tab, string> = { library: 'Library', seasons: 'New seasons', foryou: 'For you', upnext: 'Up next' }
+    const names: Record<Tab, string> = { library: 'Library', seasons: 'New seasons', foryou: 'For you', upnext: 'Watchlist' }
     const panel: Record<string, string> = { settings: 'Settings', import: 'Import', add: 'Add a show', addProfile: 'Manage profiles', editProfile: 'Edit profile' }
     const sheet = openShow?.title ?? openRec?.rec.title ?? (open && panel[open.kind])
     document.title = [sheet, lib ? names[tab] : undefined, 'WatchNexta'].filter(Boolean).join(' · ')
@@ -290,16 +293,22 @@ export default function App({ me }: { me: PublicProfile | null }) {
   const openNew = [...fresh, ...later].find(x => x.show.id === openShow?.id) // Coming later cards get Skip too
   // Saved providers may be for another country; tag them so Detail refetches for this one.
   const ownedIds = useMemo(() => new Set([...shows.map(s => s.tmdbId), ...dismissed]), [shows, dismissed])
-  const moreLike = openShow?.recs?.filter(c => !ownedIds.has(c.tmdbId)).slice(0, 12)
+  const moreLike = openShow?.recs?.filter(c => !ownedIds.has(c.tmdbId) && (!openShow.genres.length || c.genres.some(g => openShow.genres.includes(g)))).slice(0, 12)
   const openCandidate = (c: Candidate) => setOpen({ kind: 'rec', rec: upNext.find(u => u.tmdbId === c.tmdbId) ?? { ...c, score: 0, because: openShow ? [{ title: openShow.title }] : [] }, from: upNext.some(u => u.tmdbId === c.tmdbId) ? 'upnext' : 'deck' })
   const vote = (v: 1 | -1) => openShow && saveShows(cur => cur.map(s => (s.id === openShow.id ? { ...s, vote: s.vote === v ? undefined : v } : s)))
+  const track = (p?: Progress, quiet?: boolean) => {
+    if (!openShow) return
+    const id = openShow.id, was = openShow.progress, put = (v?: Progress) => saveShows(cur => cur.map(s => (s.id === id ? { ...s, progress: v } : s)))
+    put(p)
+    if (!quiet) notify(`${openShow.title}: ${p ? progressLabel(p) : 'progress cleared'}`, () => put(was))
+  }
   const rate = (r?: number) => openShow && saveShows(cur => cur.map(s => (s.id === openShow.id ? { ...s, yourRating: r } : s)))
   const servicesChip = mine.size > 0 && (
-    <button onClick={() => setOnMine(m => !m)} aria-pressed={onMine} className={`min-h-11 rounded-full px-4 text-sm ring-1 transition ${onMine ? 'bg-paper text-ink ring-paper' : 'bg-ink-2/70 text-paper/75 ring-line hover:text-paper'}`}>On my services</button>
+    <button onClick={() => setOnMine(m => !m)} aria-pressed={onMine} className="chip bg-ink-2/70">On my services</button>
   )
   const openShowHere = useMemo(() => openShow && { ...openShow, providers: providersIn(openShow, region, lib?.region), providersRegion: providersIn(openShow, region, lib?.region) ? region : undefined }, [openShow, region, lib?.region])
 
-  const tabs: [Tab, string, number?][] = [['library', 'Library', shows.length], ['seasons', 'New', fresh.length], ['foryou', 'For you'], ['upnext', 'Up next', upNext.length]]
+  const tabs: [Tab, string, number?][] = [['library', 'Library', shows.length], ['seasons', 'New seasons', fresh.length], ['foryou', 'For you'], ['upnext', 'Watchlist', upNext.length]]
   // Thumb outline; flipped for thumbs-down.
   const thumb = (down?: boolean) => <svg aria-hidden width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={down ? 'rotate-180' : undefined}><path d="M7 10v12M15 5.88 14 10h5.83a2 2 0 0 1 1.92 2.56l-2.33 8A2 2 0 0 1 17.5 22H4a2 2 0 0 1-2-2v-8a2 2 0 0 1 2-2h2.76a2 2 0 0 0 1.79-1.11L12 2a3.13 3.13 0 0 1 3 3.88Z" /></svg>
   const icon = (d: string) => <svg width="18" height="18" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d={d} /></svg>
@@ -356,7 +365,7 @@ export default function App({ me }: { me: PublicProfile | null }) {
                   ))}
                 </div>
               </div>
-            ) : <button onClick={() => setOpen({ kind: 'settings' })} aria-label="Settings" className="grid size-11 place-items-center rounded-full text-paper/80 hover:bg-paper/10 hover:text-paper">{icon('M4 6h8m4 0h0M4 14h2m4 0h6M14 4v4M8 12v4')}</button>}
+            ) : <button onClick={() => setOpen({ kind: 'settings' })} aria-label="Settings" className="grid size-11 place-items-center rounded-full text-paper/80 hover:bg-paper/10 hover:text-paper"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden><circle cx="12" cy="12" r="3" /><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z" /></svg></button>}
           </div>
         </div>
       </header>
@@ -377,7 +386,7 @@ export default function App({ me }: { me: PublicProfile | null }) {
               <p className="eyebrow mb-4">Your library</p>
               <h1 className="display max-w-5xl text-[clamp(3rem,9vw,4.5rem)]">
                 <span className="num amb-text" style={{ fontFamily: 'inherit' }}>{shows.length}</span> series.{' '}
-                {topGenres.length > 0 && <span className="text-paper/45">Mostly {topGenres.slice(0, -1).join(', ')}{topGenres.length > 1 ? ' & ' : ''}{topGenres.at(-1)}</span>}
+                {topGenres.length > 0 && <span className="text-paper/65">Mostly {topGenres.slice(0, -1).join(', ')}{topGenres.length > 1 ? ' & ' : ''}{topGenres.at(-1)}</span>}
               </h1>
             </section>
             <div className="mb-6 rounded-card bg-ink-2/55 px-5 py-3 ring-1 ring-line backdrop-blur-xl md:px-8 md:py-4">
@@ -385,16 +394,16 @@ export default function App({ me }: { me: PublicProfile | null }) {
             </div>
             <div className="mb-6 flex flex-wrap items-center gap-3">
               <input value={f.q} onChange={e => setF({ ...f, q: e.target.value })} placeholder="Find a title" aria-label="Find a title"
-                className="min-h-11 flex-1 rounded-full bg-ink-2/70 px-5 text-base ring-1 ring-line backdrop-blur placeholder:text-dim focus:outline-none focus:ring-2 focus:ring-cue sm:max-w-xs" />
+                className="field flex-1 bg-ink-2/70 backdrop-blur sm:max-w-xs" />
               <div className="flex rounded-full bg-ink-2/70 p-1 ring-1 ring-line" role="group" aria-label="Sort">
                 {(Object.keys(SORTS) as (keyof typeof SORTS)[]).map(k => (
-                  <button key={k} onClick={() => setSort(k)} aria-pressed={sort === k} className={`min-h-11 whitespace-nowrap rounded-full px-3.5 text-sm transition ${sort === k ? 'bg-paper text-ink' : 'text-paper/70 hover:text-paper'}`}>{k === 'added' ? <><span className="sm:hidden">Added</span><span className="hidden sm:inline">{SORTS[k]}</span></> : SORTS[k]}</button>
+                  <button key={k} onClick={() => setSort(k)} aria-pressed={sort === k} className="chip ring-0">{k === 'added' ? <><span className="sm:hidden">Added</span><span className="hidden sm:inline">{SORTS[k]}</span></> : SORTS[k]}</button>
                 ))}
               </div>
               {servicesChip}
             </div>
             <PosterGrid tiles={libTiles} onFocus={onFocus} onOpen={id => setOpen({ kind: 'show', id })}
-              empty={<p className="py-20 text-center text-dim">No shows match these filters. <button className="amb-text underline" onClick={() => setF(NO_FILTERS)}>Reset filters</button></p>} />
+              empty={<p className="py-20 text-center text-dim">No shows match these filters. <button className="link amb-text" onClick={() => setF(NO_FILTERS)}>Reset filters</button></p>} />
           </>
         ) : tab === 'seasons' ? (
           <section className="pt-10">
@@ -417,20 +426,20 @@ export default function App({ me }: { me: PublicProfile | null }) {
             <div className="md:sticky md:top-28 md:self-start">
               <p className="eyebrow mb-4">For you</p>
               <h1 className="display text-[clamp(3rem,9vw,4.5rem)]">Your next<br className="hidden md:block" /> <span className="amb-text">binge</span></h1>
-              <p className="mt-5 hidden max-w-sm text-paper/70 md:block">Picked from what people who watched your shows went on to watch. Swipe right to save to Up next, left to skip.</p>
+              <p className="mt-5 hidden max-w-sm text-paper/70 md:block">Picked from what people who watched your shows went on to watch. Swipe right to add to your watchlist, left to skip.</p>
               {servicesChip && <div className="mt-5">{servicesChip}</div>}
               {!recs.length && !tmdb && <p className="mt-4 max-w-sm text-sm text-cue">{import.meta.env.PROD ? "Recommendations can't load right now. Try again in a little while." : 'Recommendations need TMDB. Add a free read access token in Settings, then re-import.'}</p>}
               {settings.ai.preset && (
                 <form onSubmit={runAi} className="mt-8 max-w-sm space-y-3">
                   <label className="eyebrow block" htmlFor="ai">Ask AI for something specific</label>
                   <div className="flex gap-2">
-                    <input id="ai" value={aiAsk} onChange={e => setAiAsk(e.target.value)} placeholder="Short, funny, like Gullak" className="min-h-11 flex-1 rounded-full bg-ink-2/70 px-4 text-sm ring-1 ring-line placeholder:text-dim focus:outline-none focus:ring-2 focus:ring-cue" />
-                    <button disabled={aiState.busy} className="min-h-11 rounded-full amb-bg px-4 text-sm font-medium text-ink disabled:opacity-50">{aiState.busy ? 'Thinking…' : 'Re-rank'}</button>
+                    <input id="ai" value={aiAsk} onChange={e => setAiAsk(e.target.value)} placeholder="Short, funny, like Gullak" className="field flex-1 bg-ink-2/70" />
+                    <button disabled={aiState.busy} className="btn btn-main">{aiState.busy ? 'Thinking…' : 'Re-rank'}</button>
                   </div>
                   <div className="flex flex-wrap gap-2">
-                    {MOODS.map(m => <button key={m} type="button" disabled={aiState.busy} onClick={() => runAi(undefined, m)} className="min-h-10 rounded-full px-3.5 text-sm text-paper/75 ring-1 ring-line hover:text-paper disabled:opacity-50">{m}</button>)}
+                    {MOODS.map(m => <button key={m} type="button" disabled={aiState.busy} onClick={() => runAi(undefined, m)} className="chip">{m}</button>)}
                   </div>
-                  {aiOrder && <button type="button" onClick={() => { setAiOrder(null); setAiWhy({}) }} className="text-xs text-dim underline">Back to the standard order</button>}
+                  {aiOrder && <button type="button" onClick={() => { setAiOrder(null); setAiWhy({}) }} className="link text-sm text-dim hover:text-paper">Back to the standard order</button>}
                   {aiState.err && <p role="alert" className="text-sm text-cut">{aiState.err}</p>}
                 </form>
               )}
@@ -440,11 +449,11 @@ export default function App({ me }: { me: PublicProfile | null }) {
           </section>
         ) : (
           <section className="pt-10">
-            <p className="eyebrow mb-4">Up next</p>
+            <p className="eyebrow mb-4">Watchlist</p>
             <h1 className="display mb-10 text-[clamp(3rem,9vw,4.5rem)]">Saved for <span className="amb-text">later.</span></h1>
             {servicesChip && <div className="-mt-4 mb-6">{servicesChip}</div>}
             <PosterGrid tiles={upTiles} onFocus={onFocus} onOpen={k => { const r = upNext.find(u => String(u.tmdbId) === k); if (r) setOpen({ kind: 'rec', rec: r, from: 'upnext' }) }}
-              empty={<p className="py-20 text-center text-dim">Nothing saved yet. <button className="amb-text underline" onClick={() => setTab('foryou')}>Swipe through your picks</button></p>} />
+              empty={<p className="py-20 text-center text-dim">Nothing saved yet. <button className="link amb-text" onClick={() => setTab('foryou')}>Swipe through your picks</button></p>} />
           </section>
         )}
       </main>
@@ -454,7 +463,7 @@ export default function App({ me }: { me: PublicProfile | null }) {
           {tabs.map(([t, label, n]) => (
             <button key={t} onClick={() => setTab(t)} aria-current={tab === t ? 'page' : undefined} className={`relative min-h-12 flex-1 rounded-full text-sm font-medium ${tab === t ? 'text-ink' : 'text-paper/70'}`}>
               {tab === t && <motion.span layoutId="mtab" className="absolute inset-0 rounded-full amb-bg" transition={{ type: 'spring', damping: 30, stiffness: 400 }} />}
-              <span className="relative">{label} {n !== undefined && <span className="num text-[11px] opacity-60 max-[380px]:hidden">{n}</span>}</span>
+              <span className="relative">{t === 'seasons' ? 'New' : label} {n !== undefined && <span className="num text-xs opacity-60 max-[380px]:hidden">{n}</span>}</span>
             </button>
           ))}
         </nav>
@@ -462,30 +471,32 @@ export default function App({ me }: { me: PublicProfile | null }) {
 
       <Sheet open={!!openShow} onClose={close} label={openShow?.title ?? 'Show'} wide>
         {openShowHere && <Detail services={settings.services} show={openShowHere} tmdb={tmdb} region={region} more={moreLike} onMore={openCandidate} actions={<div className="space-y-4">
-          {openNew && <div className="flex flex-wrap items-center gap-3">
-            <button onClick={() => { const key = `${openNew.show.tmdbId}:${openNew.n}`; setSeasonHidden(h => [...h, key]); notify(`${openNew.days <= 0 ? 'Marked watched' : 'Skipped'}: ${openNew.show.title} S${openNew.n}`, () => setSeasonHidden(h => h.filter(x => x !== key))); close() }} className="min-h-11 rounded-full amb-bg px-5 text-sm font-medium text-ink">
-              {openNew.days <= 0 ? `I've watched S${openNew.n}` : `Skip S${openNew.n}`}
+          <ProgressPanel upTo={openNew && openNew.n - 1} tmdbId={openShow?.tmdbId} tmdb={tmdb} value={openShow?.progress} onChange={track} ended={openShow?.status === 'Ended' || openShow?.status === 'Canceled' || openShow?.kind !== 'series'} />
+          {openNew && openNew.days > 0 && <div className="flex flex-wrap items-center gap-3">
+            <button onClick={() => { const key = `${openNew.show.tmdbId}:${openNew.n}`; setSeasonHidden(h => [...h, key]); notify(`Skipped: ${openNew.show.title} S${openNew.n}`, () => setSeasonHidden(h => h.filter(x => x !== key))); close() }} className="btn btn-2">
+              Skip S{openNew.n}
             </button>
             <span className="text-sm text-dim">Removes it from New seasons until S{openNew.n + 1}.</span>
           </div>}
+        </div>} rate={<div className="space-y-4">
           <div className="flex flex-wrap items-center gap-2" role="group" aria-label="How did you feel about it?">
-            <button onClick={() => vote(1)} aria-pressed={openShow?.vote === 1} className={`min-h-11 rounded-full px-4 text-sm ring-1 transition inline-flex items-center gap-2 ${openShow?.vote === 1 ? 'amb-bg font-medium text-ink ring-transparent' : 'ring-line text-paper/80 hover:text-paper'}`}>
+            <button onClick={() => vote(1)} aria-pressed={openShow?.vote === 1} className="chip">
               {thumb()} Loved it</button>
-            <button onClick={() => vote(-1)} aria-pressed={openShow?.vote === -1} className={`min-h-11 rounded-full px-4 text-sm ring-1 transition inline-flex items-center gap-2 ${openShow?.vote === -1 ? 'bg-cut font-medium text-ink ring-transparent' : 'ring-line text-paper/80 hover:text-cut'}`}>
-              {thumb(true)} Dropped / not for me</button>
-            <span className="text-xs text-dim">{openShow?.vote === 1 ? 'Counts double for your picks.' : openShow?.vote === -1 ? 'Pushes its picks down; no season alerts.' : ''}</span>
+            <button onClick={() => vote(-1)} aria-pressed={openShow?.vote === -1} className="chip">
+              {thumb(true)} Not for me</button>
+            <span className="text-sm text-dim">{openShow?.vote === 1 ? 'Counts double for your picks.' : openShow?.vote === -1 ? 'Its picks are pushed down; no new-season alerts.' : 'Loved counts double for picks. Not for me hides its picks and season alerts.'}</span>
           </div>
           {/* Ten segments that fill up to your rating; native radios underneath give arrow keys and screen-reader support for free. */}
           <fieldset className="space-y-2">
             <legend className="flex w-full max-w-md items-baseline justify-between gap-3 text-sm text-paper/80">
-              <span>Your rating <span className="num amb-text">{openShow?.yourRating != null ? `${openShow.yourRating}/10` : ''}</span></span>
-              {openShow?.yourRating != null && <button type="button" onClick={() => rate(undefined)} className="min-h-11 px-1 text-sm text-dim underline-offset-4 hover:text-paper hover:underline">Clear rating</button>}
+              <span className="eyebrow">Your rating <span className="num text-mine">{openShow?.yourRating != null ? `${openShow.yourRating}/10` : ''}</span></span>
+              {openShow?.yourRating != null && <button type="button" onClick={() => rate(undefined)} className="link min-h-11 px-1 text-sm text-dim hover:text-paper">Clear rating</button>}
             </legend>
-            <div className="flex max-w-md gap-1">
+            <div className="flex max-w-md gap-px">
               {[1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map(n => {
                 const on = (openShow?.yourRating ?? 0) >= n
                 return (
-                  <label key={n} className={`num grid min-h-11 flex-1 cursor-pointer place-items-center rounded-md text-xs transition first:rounded-l-full last:rounded-r-full has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-cue ${on ? 'amb-bg font-medium text-ink' : 'bg-paper/8 text-paper/60 hover:bg-paper/15 hover:text-paper'}`}>
+                  <label key={n} className={`num grid min-h-11 flex-1 cursor-pointer place-items-center rounded-none text-xs transition first:rounded-l-full last:rounded-r-full has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-cue ${on ? 'bg-mine font-medium text-ink' : 'bg-paper/8 text-paper/60 hover:bg-paper/15 hover:text-paper'}`}>
                     <input type="radio" name="your-rating" value={n} checked={openShow?.yourRating === n} onChange={() => rate(n)} aria-label={`${n} out of 10`} className="sr-only" />{n}
                   </label>
                 )
@@ -493,7 +504,7 @@ export default function App({ me }: { me: PublicProfile | null }) {
             </div>
           </fieldset>
         </div>} footer={<div className="flex flex-wrap gap-6">
-          <button onClick={() => { const show = openShow!, at = shows.indexOf(show); notify(`Removed ${show.title}`, () => saveShows(cur => cur.toSpliced(at, 0, show))); saveShows(cur => cur.filter(s => s.id !== openShowHere.id)); close() }} className="text-sm text-dim underline-offset-4 hover:text-cut hover:underline">Remove from library</button>
+          <button onClick={() => { const show = openShow!, at = shows.indexOf(show); notify(`Removed ${show.title}`, () => saveShows(cur => cur.toSpliced(at, 0, show))); saveShows(cur => cur.filter(s => s.id !== openShowHere.id)); close() }} className="link text-sm text-dim hover:text-cut">Remove from library</button>
         </div>} />}
       </Sheet>
 
@@ -501,25 +512,28 @@ export default function App({ me }: { me: PublicProfile | null }) {
         {openRec && <Detail services={settings.services} show={recToShow(openRec.rec)} tmdb={tmdb} region={region} why={openRec.from === 'deck' ? aiWhy[openRec.rec.tmdbId] : undefined} actions={
           <div className="flex flex-wrap gap-3">
             {openRec.from === 'deck' ? <>
-              <button onClick={() => { (deckActions.current?.keep ?? save)(openRec.rec); close() }} className="min-h-11 rounded-full amb-bg px-5 text-sm font-medium text-ink">Save to Up next</button>
-              <button onClick={() => { (deckActions.current?.skip ?? dismiss)(openRec.rec); close() }} className="min-h-11 rounded-full bg-paper/8 px-5 text-sm ring-1 ring-line hover:text-cut">Not for me</button>
+              <button onClick={() => { (deckActions.current?.keep ?? save)(openRec.rec); close() }} className="btn btn-main">Add to watchlist</button>
+              <button onClick={() => { (deckActions.current?.skip ?? dismiss)(openRec.rec); close() }} className="btn btn-2">Not for me</button>
             </> : <>
-              <button onClick={() => { watched(openRec.rec); close() }} className="min-h-11 rounded-full amb-bg px-5 text-sm font-medium text-ink">Watched it: add to library</button>
-              <button onClick={() => { const r = openRec.rec, at = upNext.findIndex(x => x.tmdbId === r.tmdbId); setUpNext(u => u.filter(x => x.tmdbId !== r.tmdbId)); notify(`Removed ${r.title} from Up next`, () => setUpNext(u => (u.some(x => x.tmdbId === r.tmdbId) ? u : u.toSpliced(Math.max(0, at), 0, r)))); close() }} className="min-h-11 rounded-full bg-paper/8 px-5 text-sm ring-1 ring-line hover:text-cut">Remove from Up next</button>
+              <button onClick={() => { watched(openRec.rec); close() }} className="btn btn-main">Watched it: add to library</button>
+              <button onClick={() => { const r = openRec.rec, at = upNext.findIndex(x => x.tmdbId === r.tmdbId); setUpNext(u => u.filter(x => x.tmdbId !== r.tmdbId)); notify(`Removed ${r.title} from your watchlist`, () => setUpNext(u => (u.some(x => x.tmdbId === r.tmdbId) ? u : u.toSpliced(Math.max(0, at), 0, r)))); close() }} className="btn btn-2">Remove from watchlist</button>
             </>}
           </div>
         } />}
       </Sheet>
 
+      {/* An open sheet is a modal <dialog>: everything outside it is inert, so the toast renders inside it. */}
+      {createPortal(
       <AnimatePresence>
         {toast && (
           <motion.div key={toast.at} role="status" onPointerEnter={() => setHold(true)} onPointerLeave={() => setHold(false)} onFocus={() => setHold(true)} onBlur={() => setHold(false)} initial={{ opacity: 0, y: 16 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: 16 }}
-            className="fixed inset-x-3 bottom-24 z-50 mx-auto flex max-w-sm items-center gap-4 rounded-full bg-ink-2/95 py-2 pl-5 pr-2 text-sm shadow-2xl ring-1 ring-line backdrop-blur-xl md:bottom-8">
+            className="fixed inset-x-3 bottom-24 z-50 mx-auto flex max-w-sm items-center gap-4 rounded-full bg-ink-2/95 py-2 pl-5 pr-2 text-sm text-paper shadow-2xl ring-1 ring-line backdrop-blur-xl md:bottom-8">
             <span className="min-w-0 flex-1 truncate">{toast.text}</span>
-            <button onClick={() => { toast.undo(); setToast(null) }} className="min-h-10 rounded-full amb-bg px-4 font-medium text-ink">Undo</button>
+            <button onClick={() => { toast.undo(); setToast(null) }} className="btn btn-main">Undo</button>
           </motion.div>
         )}
-      </AnimatePresence>
+      </AnimatePresence>,
+        (open && document.querySelector<HTMLElement>('dialog[open]')) || document.body)}
 
       <Sheet open={open?.kind === 'import'} onClose={close} label="Import">
         <ImportPanel tmdb={tmdb} region={region} onDone={l => { importLib(l); close(); setTab('library') }} />

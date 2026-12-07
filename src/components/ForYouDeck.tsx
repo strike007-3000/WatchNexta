@@ -32,14 +32,14 @@ function Card({ r, why, match, top, depth, info, onSvc, onSave, onDismiss, onOpe
       <motion.article animate={still ? {} : { rotate: depth * (depth % 2 ? 4 : -3), x: depth * (depth % 2 ? 16 : -12) }} transition={{ type: 'spring', damping: 26, stiffness: 260 }} className={`relative h-full overflow-hidden rounded-card bg-ink-2 ring-1 ring-line ${top ? 'cue-glow' : ''}`}>
         {(r.backdrop ?? r.poster) && <img src={r.poster ?? r.backdrop} alt="" draggable={false} fetchPriority={top ? 'high' : undefined} className="absolute inset-0 h-full w-full object-cover" />}
         <div className="absolute inset-0 bg-gradient-to-t from-ink from-40% via-ink/85 via-60% to-transparent" />
-        <motion.span aria-hidden style={{ opacity: keep }} className="eyebrow absolute left-5 top-5 rotate-[-8deg] rounded-md border-2 border-cue px-2 py-1 !text-sm !text-cue">Up next</motion.span>
+        <motion.span aria-hidden style={{ opacity: keep }} className="eyebrow absolute left-5 top-5 rotate-[-8deg] rounded-md border-2 border-cue px-2 py-1 !text-sm !text-cue">Watchlist</motion.span>
         <motion.span aria-hidden style={{ opacity: skip }} className="eyebrow absolute right-5 top-5 rotate-[8deg] rounded-md border-2 border-cut px-2 py-1 !text-sm !text-cut">Not for me</motion.span>
         <div className="absolute inset-x-0 bottom-0 space-y-3 p-6">
           <p className="num text-xs text-paper/85">{[`${match}% match`, statusLabel(info?.st, info?.n), onSvc && `On ${onSvc}`].filter(Boolean).join('  ·  ')}</p>
           <p className="flex gap-2 text-sm leading-snug amb-text"><span aria-hidden>●</span>{why}</p>
           <h3 className="display text-[2.75rem]">{r.title}</h3>
           <p className="num text-xs text-paper/70">{[r.year, r.rating && `TMDB ${r.rating.toFixed(1)}`, ...r.genres.slice(0, 3)].filter(Boolean).join('  ·  ')}</p>
-          {top && <button onClick={() => onOpen(r)} className="min-h-10 rounded-full bg-paper/10 px-4 text-sm text-paper ring-1 ring-paper/20 backdrop-blur transition hover:bg-paper/20">Details, trailer & where to watch</button>}
+          {top && <button onClick={() => onOpen(r)} className="btn btn-2 backdrop-blur">Details, trailer & where to watch</button>}
         </div>
       </motion.article>
     </motion.div>
@@ -96,7 +96,7 @@ export function ForYouDeck({ recs, why, info = {}, mine, onSave, onDismiss, onOp
   })
 
   const undoBtn = undo.length > 0 && (
-    <button onClick={back} title="Undo last swipe (Z)" className="mx-auto mt-4 flex min-h-11 items-center gap-2 rounded-full px-4 text-sm text-dim hover:text-paper">
+    <button onClick={back} title="Undo last swipe (Z)" className="btn btn-ghost mx-auto mt-4 flex text-dim">
       <svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M5 3L2 6l3 3M2 6h8a4 4 0 010 8H7" /></svg>
       Undo {undo.at(-1)!.r.title}
     </button>
@@ -107,8 +107,8 @@ export function ForYouDeck({ recs, why, info = {}, mine, onSave, onDismiss, onOp
       {recs.length ? (
         <div>
           <p className="display text-3xl">That's tonight's {batch.length}</p>
-          <p className="mt-2 text-sm text-dim">{saved ? `You saved ${saved} to Up next.` : 'Nothing saved this round.'}</p>
-          <button onClick={deal} className="mt-6 min-h-11 rounded-full amb-bg px-5 text-sm font-medium text-ink">Deal {Math.min(BATCH, recs.length)} more</button>
+          <p className="mt-2 text-sm text-dim">{saved ? `You added ${saved} to your watchlist.` : 'Nothing saved this round.'}</p>
+          <button onClick={deal} className="btn btn-main mt-6">Deal {Math.min(BATCH, recs.length)} more</button>
           {undoBtn}
         </div>
       ) : (
@@ -129,7 +129,7 @@ export function ForYouDeck({ recs, why, info = {}, mine, onSave, onDismiss, onOp
           <svg width="20" height="20" viewBox="0 0 14 14" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round"><path d="M2 2l10 10M12 2L2 12" /></svg>
         </button>
         <span className="num w-16 text-center text-xs text-dim" aria-live="polite">{batch.length - left.length + 1} / {batch.length}</span>
-        <button onClick={() => act(keep)} aria-label="Save to Up next" title="Save to Up next (→)" className="grid size-16 place-items-center rounded-full amb-bg text-ink shadow-lg transition hover:brightness-110 active:scale-90">
+        <button onClick={() => act(keep)} aria-label="Add to watchlist" title="Add to watchlist (→)" className="grid size-16 place-items-center rounded-full amb-bg text-ink shadow-lg transition hover:brightness-110 active:scale-90">
           <svg width="22" height="22" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round"><path d="M8 3v10M3 8h10" /></svg>
         </button>
       </div>

@@ -7,15 +7,15 @@ const countryName = (c: string) => { try { return new Intl.DisplayNames(undefine
 const Bar = ({ label, value, accent }: { label: string; value?: number; accent?: boolean }) => (
   <div className="grid grid-cols-[5.5rem_1fr_2.5rem] items-center gap-3">
     <span className="eyebrow">{label}</span>
-    <div className="h-2 overflow-hidden rounded-full bg-paper/10">
-      <div className={`h-full rounded-full transition-[width] duration-700 ease-out-quint ${accent ? 'amb-bg' : 'bg-paper/60'}`} style={{ width: `${(value ?? 0) * 10}%` }} />
+    <div className="h-1.5 overflow-hidden rounded-full bg-paper/10">
+      <div className={`h-full rounded-full transition-[width] duration-700 ease-out-quint ${accent ? 'bg-mine' : 'bg-paper/60'}`} style={{ width: `${(value ?? 0) * 10}%` }} />
     </div>
-    <span className={`num text-right text-sm ${value == null ? 'text-dim' : accent ? 'amb-text' : ''}`}>{value == null ? '–' : value.toFixed(1)}</span>
+    <span className={`num text-right text-sm ${value == null ? 'text-dim' : accent ? 'text-mine' : ''}`}>{value == null ? '–' : accent ? value : value.toFixed(1)}</span>
   </div>
 )
 
 /** Everything about one show. Fetches trailer + providers on demand for shows not in the library. */
-export function Detail({ show, tmdb, region, why, actions, footer, more, onMore, services = [] }: { services?: string[]; show: Show; tmdb: Tmdb | null; region: string; why?: string; actions?: ReactNode; footer?: ReactNode; more?: Candidate[]; onMore?: (c: Candidate) => void }) {
+export function Detail({ show, tmdb, region, why, actions, rate, footer, more, onMore, services = [] }: { rate?: ReactNode; services?: string[]; show: Show; tmdb: Tmdb | null; region: string; why?: string; actions?: ReactNode; footer?: ReactNode; more?: Candidate[]; onMore?: (c: Candidate) => void }) {
   const [full, setFull] = useState(show)
   const [play, setPlay] = useState(false)
   const [partial, setPartial] = useState(false) // the full-details fetch failed; what's shown is the saved copy
@@ -69,11 +69,13 @@ export function Detail({ show, tmdb, region, why, actions, footer, more, onMore,
           {why && <p className="mt-3 flex gap-2 text-sm amb-text"><span aria-hidden>●</span>{why}</p>}
         </header>
 
-        {partial && <p role="status" className="text-sm text-dim">Some details (trailer, status, seasons) couldn't load. <button onClick={() => setAgain(n => n + 1)} className="amb-text underline underline-offset-2">Try again</button></p>}
+        {partial && <p role="status" className="text-sm text-dim">Some details (trailer, status, seasons) couldn't load. <button onClick={() => setAgain(n => n + 1)} className="link amb-text">Try again</button></p>}
 
         {actions}
 
         {s.overview && <p className="max-w-prose text-base leading-relaxed text-paper/80">{s.overview}</p>}
+
+        {rate}
 
         <div className="space-y-3">
           <h3 className="eyebrow">Ratings</h3>
@@ -83,14 +85,14 @@ export function Detail({ show, tmdb, region, why, actions, footer, more, onMore,
         </div>
 
         {s.genres.length > 0 && (
-          <div className="flex flex-wrap gap-2">{s.genres.map(g => <span key={g} className="rounded-full border border-line px-3 py-1 text-xs text-paper/75">{g}</span>)}</div>
+          <p className="text-sm text-paper/75">{s.genres.join(' · ')}</p>
         )}
 
         <div className="space-y-4">
           <div className="flex flex-wrap items-center gap-2">
             <h3 className="eyebrow">Stream in</h3>
             {world && Object.keys(world).length > 0 ? (
-              <select value={country} onChange={e => setCountry(e.target.value)} aria-label="Country" className="min-h-9 rounded-full bg-paper/5 px-3 text-sm ring-1 ring-line focus:outline-none focus:ring-2 focus:ring-cue">
+              <select value={country} onChange={e => setCountry(e.target.value)} aria-label="Country" className="field">
                 {[...new Set([region, ...Object.keys(world)])].map(c => [c, countryName(c)] as const).sort((a, b) => (a[0] === region ? -1 : b[0] === region ? 1 : a[1].localeCompare(b[1])))
                   .map(([c, n]) => <option key={c} value={c}>{n}{c === region ? ' (you)' : ''}</option>)}
               </select>
@@ -105,8 +107,8 @@ export function Detail({ show, tmdb, region, why, actions, footer, more, onMore,
               ))}
             </ul>
           ) : failed && !here ? (
-            <p role="alert" className="text-sm text-dim">Couldn't load where it streams. <button onClick={() => setRetry(r => r + 1)} className="amb-text underline underline-offset-2">Try again</button></p>
-          ) : <p className="text-sm text-dim">{tmdb ? 'Not on a subscription service here.' : (import.meta.env.PROD ? "Streaming info isn't available right now." : 'Add a TMDB token in Settings to see where it streams.')}</p>}
+            <p role="alert" className="text-sm text-dim">Couldn't load where it streams. <button onClick={() => setRetry(r => r + 1)} className="link amb-text">Try again</button></p>
+          ) : <p className="text-sm text-dim">{tmdb ? 'Not on a subscription service here.' : (import.meta.env.PROD ? "Streaming info isn't available right now." : 'Add a TMDB token in Settings to see where it streams.')}{!tmdb && import.meta.env.PROD && <> <button onClick={() => location.reload()} className="link amb-text">Try again</button></>}</p>}
           {onMine.length > 0 && (
             <div className="space-y-1 text-sm">
               <p className="eyebrow">On your services</p>
@@ -115,12 +117,12 @@ export function Detail({ show, tmdb, region, why, actions, footer, more, onMore,
               ))}
             </div>
           )}
-          {world && <p className="text-xs text-dim">Streaming data from <a className="underline underline-offset-2 hover:text-paper" href="https://www.justwatch.com" target="_blank" rel="noreferrer">JustWatch</a>.</p>}
+          {world && <p className="text-xs text-dim">Streaming data from <a className="link hover:text-paper" href="https://www.justwatch.com" target="_blank" rel="noreferrer">JustWatch</a>.</p>}
         </div>
 
         <div className="flex gap-4 text-sm text-dim">
-          {s.imdbId && <a className="underline-offset-4 hover:text-paper hover:underline" href={`https://www.imdb.com/title/${s.imdbId}/`} target="_blank" rel="noreferrer">IMDb ↗</a>}
-          {s.tmdbId && <a className="underline-offset-4 hover:text-paper hover:underline" href={`https://www.themoviedb.org/tv/${s.tmdbId}`} target="_blank" rel="noreferrer">TMDB ↗</a>}
+          {s.imdbId && <a className="link hover:text-paper" href={`https://www.imdb.com/title/${s.imdbId}/`} target="_blank" rel="noreferrer">IMDb ↗</a>}
+          {s.tmdbId && <a className="link hover:text-paper" href={`https://www.themoviedb.org/tv/${s.tmdbId}`} target="_blank" rel="noreferrer">TMDB ↗</a>}
         </div>
         {more && more.length > 0 && onMore && (
           <div>
@@ -129,7 +131,7 @@ export function Detail({ show, tmdb, region, why, actions, footer, more, onMore,
               {more.map(c => (
                 <li key={c.tmdbId} className="w-24 shrink-0 snap-start">
                   <button onClick={() => onMore(c)} className="group block w-full text-left" aria-label={`${c.title}${c.year ? `, ${c.year}` : ''}`}>
-                    <div className="relative aspect-[2/3] overflow-hidden rounded-lg bg-paper/5 ring-1 ring-line transition group-hover:ring-cue">
+                    <div className="relative aspect-[2/3] overflow-hidden rounded-xl bg-paper/5 ring-1 ring-line transition group-hover:ring-cue">
                       <div aria-hidden className="flex h-full items-end p-2 text-xs">{c.title}</div>
                       {c.poster && <img src={c.poster} alt="" loading="lazy" className="absolute inset-0 h-full w-full object-cover" />}
                     </div>
