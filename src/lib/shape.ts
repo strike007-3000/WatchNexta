@@ -17,6 +17,7 @@ const show = rec({
   year: opt(num), endYear: opt(num), genres: arr(str), imdbRating: opt(num), votes: opt(num), yourRating: opt(num), tmdbRating: opt(num),
   runtime: opt(num), overview: opt(str), poster: opt(str), backdrop: opt(str), network: opt(str), providers: opt(arr(provider)),
   providersRegion: opt(str), trailer: opt(str), recs: opt(arr(rec(candidate))), status: opt(str), seasons: opt(num), addedAt: opt(str), vote: opt(v => v === 1 || v === -1),
+  progress: opt(v => Array.isArray(v) && (v.length === 2 || v.length === 3) && v.every(num)),
 })
 export const validLibrary = rec({ region: str, shows: arr(show) })
 const upNext = rec({ ...candidate, score: num, because: arr(rec({ title: str, yourRating: opt(num) })) })

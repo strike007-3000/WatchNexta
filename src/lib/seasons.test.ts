@@ -62,3 +62,9 @@ test('👎 shows get no season checks or alerts; later lists premieres past the 
   assert.deepEqual(newSeasons(lib, map, [], now, undefined, true).map(x => x.show.id), ['C'])
   assert.deepEqual(due(lib, {}, now.getTime()), [1, 3])
 })
+
+test('newSeasons hides a season you have started or passed', () => {
+  const at = now.getTime(), map = { 1: { n: 3, air: '2026-11-24', at }, 2: { n: 3, air: '2026-11-24', at } }
+  const out = newSeasons([{ ...show(1), progress: [3, 1] }, { ...show(2), progress: [3, 0] }], map, [], now)
+  assert.deepEqual(out.map(x => x.show.tmdbId), [2])
+})

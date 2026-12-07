@@ -2,6 +2,25 @@
 
 All notable changes to WatchNexta. Newest first.
 
+## 2026-12-07
+
+### Changed
+- *Up next* is now *Watchlist* (tab, buttons, toasts); the New tab is named *New seasons* everywhere (*New* in the phone nav). *Dropped / not for me* is now *Not for me*, with what it does shown before you press it. Pick reasons read "Because you watched X and Y".
+- Your own rating and progress use one fixed amber (`--color-mine`); the poster-driven accent stays for tabs, main actions, focus and ambience.
+- Library filters start collapsed; genres show the top 8 with *+N more*. The sort control uses the shared chip style.
+- Show sheet: opens faster (0.35s), solid close button, genres as plain text, rating scale is one joined bar, *More like this* only lists shows sharing a genre, and the "Streaming info isn't available" message has *Try again*.
+- Settings icon is now a gear; Settings lists keyboard shortcuts (desktop). Eyebrow labels are 12px; the library subtitle has more contrast.
+- Show sheet reads first, logs second: Progress is one summary line ("S5 · E2 of 8 · 6 left this season") with the next-episode button and an *Edit* toggle for the season stepper and episode grid; *Loved it / Dropped* and *Your rating* moved below the overview.
+- Progress keeps each season's episode count when TMDB is unreachable, and the long-season slider stops at the last aired episode.
+- Every progress change shows an undo toast. Toasts now appear inside an open sheet, so *Undo* can be clicked there (an open sheet blocks clicks outside it).
+- Assumed progress (never confirmed) is shown in white, not your colour, with *That's right* to confirm it.
+- One consistent look for controls across the app: shared button, toggle-chip, input/select and link styles (44px tall). Toggles and filters that are on are now white everywhere (votes, genres, rating histogram, decade range); amber is kept for the current tab, the main action and your own rating and progress.
+- Your rating shows as a whole number everywhere; ratings bars are slimmer; *Your rating* and *Progress* use the same section headings as the rest of the sheet.
+- Progress: season is now a ‹ S2 › stepper and episodes are a grid of numbered cells you tap (same look as the rating scale; episodes not aired yet are greyed out; seasons over 30 episodes use a slider); the panel is no longer boxed. Shows in the New tab assume you've watched up to the season before the new one, not everything aired. Settings → *My services* hides store add-ons ("… Amazon Channel", "… with Ads") behind a *+N add-on channels* toggle unless you picked one. The New-season *I've watched* button is gone (Progress covers it); upcoming seasons still have *Skip*.
+
+### Added
+- Progress tracking: a *Progress* panel in each library show's sheet records the season and episode you're on (*Watched E6*, *Finished season*, a back button, and season/episode pickers). Shows you haven't tracked count as watched up to the newest aired episode. Finishing a season moves straight to the next one if it has aired. With TMDB it shows episodes left, and says when you're caught up and when the next episode airs. Library tiles show `S2 E5` and a thin progress bar. Starting or passing a season hides it from New seasons.
+
 ## 2026-11-30
 
 ### Changed

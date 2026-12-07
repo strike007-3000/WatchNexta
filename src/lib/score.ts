@@ -45,8 +45,10 @@ export function recommend(shows: Show[], exclude: Set<number> = new Set()): Rec[
     .sort((a, b) => b.score - a.score)
 }
 
-/** "Because you rated Gullak 9/10 & watched The Pitt" */
+/** "Because you rated Gullak 9/10 and watched The Pitt", "Because you watched X and Y" */
 export function reasonText(r: Rec): string {
-  const bits = r.because.map(b => (b.yourRating ? `rated ${b.title} ${b.yourRating}/10` : `watched ${b.title}`))
-  return bits.length ? `Because you ${bits.join(' & ')}` : 'Popular with people who share your taste'
+  const rated = r.because.filter(b => b.yourRating).map(b => `rated ${b.title} ${b.yourRating}/10`)
+  const seen = r.because.filter(b => !b.yourRating).map(b => b.title)
+  const bits = [...rated, ...(seen.length ? [`watched ${seen.join(' and ')}`] : [])]
+  return bits.length ? `Because you ${bits.join(' and ')}` : 'Popular with people who share your taste'
 }

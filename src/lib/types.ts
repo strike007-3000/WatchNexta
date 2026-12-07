@@ -40,6 +40,7 @@ export interface Show {
   status?: string // TMDB: Returning Series, Ended, Canceled…
   seasons?: number
   addedAt?: string // ISO date-time, set when added by hand (imports have none)
+  progress?: [number, number, number?] // [season, last episode watched, episodes in that season]
   vote?: 1 | -1 // 👍 counts double for recommendations; 👎 = dropped: votes against its picks, no season alerts
 }
 

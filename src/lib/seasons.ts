@@ -52,7 +52,7 @@ export function newSeasons(shows: Show[], map: SeasonMap, dismissed: string[], n
     // Earliest season in the window you haven't marked: watch S3 first, then S4 appears.
     const hit = (m ? seasonsOf(m) : [])
       .map(([n, air]) => ({ n, air, days: daysBetween(t, air) }))
-      .filter(x => inRange(x.days) && !hide.has(`${show.tmdbId}:${x.n}`))
+      .filter(x => inRange(x.days) && !hide.has(`${show.tmdbId}:${x.n}`) && !(show.progress && (show.progress[0] > x.n || (show.progress[0] === x.n && show.progress[1] > 0))))
       .sort((a, b) => a.n - b.n)[0]
     return hit ? [{ show, ...hit }] : []
   }).sort((a, b) => a.air.localeCompare(b.air))

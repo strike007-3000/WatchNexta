@@ -17,7 +17,7 @@ test('recommend excludes owned + dismissed, ranks shared picks first, explains w
   assert.ok(!ids.includes(1) && !ids.includes(2), 'owned shows excluded')
   assert.ok(!ids.includes(12), 'dismissed excluded')
   assert.equal(ids[0], 11, 'recommended by both shows ranks first')
-  assert.equal(reasonText(recs[0]), 'Because you rated A 9/10 & watched B')
+  assert.equal(reasonText(recs[0]), 'Because you rated A 9/10 and watched B')
 })
 
 test('low personal rating removes a show\'s vote', () => {
