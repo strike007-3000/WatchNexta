@@ -11,8 +11,8 @@ export const epsOf = (d: any): Eps => ({
 })
 
 /** Builds a Progress; a finished season whose next season has aired moves on to "next season, not started", so the next tap is always the next episode. */
-function at(s: number, e: number, x: Eps): Progress {
-  const n = x.counts[s]
+function at(s: number, e: number, x: Eps, known?: number): Progress {
+  const n = x.counts[s] ?? known // the saved count stands in when TMDB is unavailable
   if (n && e >= n && x.aired && x.aired[0] > s) return x.counts[s + 1] ? [s + 1, 0, x.counts[s + 1]] : [s + 1, 0]
   return n ? [s, e, n] : [s, e]
 }
@@ -21,7 +21,7 @@ const airedIn = (s: number, x: Eps) => (x.aired && x.aired[0] === s ? x.aired[1]
 
 /** Saved progress tidied for the current episode list; untracked shows count as watched up to the newest aired episode, or up to the end of season `upTo` (shows in the New tab); undefined without TMDB. */
 export function orDefault(p: Progress | undefined, x: Eps, upTo?: number): Progress | undefined {
-  if (p) return at(p[0], p[1], x)
+  if (p) return at(p[0], p[1], x, p[2])
   if (upTo != null) return upTo < 1 ? at(1, 0, x) : at(upTo, x.counts[upTo] ?? 0, x) // a new season: assume everything before it
   return x.aired ? at(x.aired[0], x.aired[1], x) : undefined
 }
@@ -30,17 +30,17 @@ export function orDefault(p: Progress | undefined, x: Eps, upTo?: number): Progr
 export const caughtUp = ([s, e]: Progress, x: Eps) => !!x.aired && (s > x.aired[0] || (s === x.aired[0] && e >= x.aired[1]))
 
 /** The episode after p. */
-export const next = ([s, e]: Progress, x: Eps): Progress => at(s, e + 1, x)
+export const next = ([s, e, k]: Progress, x: Eps): Progress => at(s, e + 1, x, k)
 /** One episode back; undefined clears progress. */
-export function back([s, e]: Progress, x: Eps): Progress | undefined {
-  if (e > 0) return [s, e - 1, ...(x.counts[s] ? [x.counts[s]] : [])] as Progress
+export function back([s, e, k]: Progress, x: Eps): Progress | undefined {
+  if (e > 0) return at(s, e - 1, x, k)
   if (s > 1) return x.counts[s - 1] ? [s - 1, x.counts[s - 1] - 1, x.counts[s - 1]] : [s - 1, 0]
   return undefined
 }
 /** Marks season s done up to its last aired episode, or moves to the next season if the count is unknown. */
-export function finish([s]: Progress, x: Eps): Progress {
-  const n = airedIn(s, x)
-  return n ? at(s, n, x) : at(s + 1, 0, x)
+export function finish([s, , k]: Progress, x: Eps): Progress {
+  const n = airedIn(s, x) ?? k
+  return n ? at(s, n, x, k) : at(s + 1, 0, x)
 }
 /** Jumps to season s, episode e (from the pickers). */
 export const jump = (s: number, e: number, x: Eps): Progress => at(s, e, x)

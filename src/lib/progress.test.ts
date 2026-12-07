@@ -32,6 +32,8 @@ test('untracked shows default to caught up when TMDB knows the newest episode', 
 test('without TMDB, steps keep going and finish moves to the next season', () => {
   const none = { counts: {} }
   assert.deepEqual(next([3, 4], none), [3, 5])
+  assert.deepEqual(orDefault([2, 3, 8], none), [2, 3, 8]) // saved count kept while TMDB is down
+  assert.deepEqual(next([2, 3, 8], none), [2, 4, 8])
   assert.deepEqual(finish([3, 4], none), [4, 0])
   assert.equal(left([3, 4], none), undefined)
 })

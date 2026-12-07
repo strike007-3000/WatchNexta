@@ -81,7 +81,7 @@ export function ProgressPanel({ tmdbId, ended, value: saved, onChange, tmdb, upT
           })}
         </div>
       ) : (
-        <input type="range" min={0} max={n} value={e} onChange={ev => onChange(jump(s, +ev.target.value, eps))} aria-label={`Last episode watched in season ${s}`} aria-valuetext={e ? `Episode ${e} of ${n}` : 'Not started'} className="w-full max-w-md accent-mine" />
+        <input type="range" min={0} max={eps.aired && s === eps.aired[0] ? eps.aired[1] : n} disabled={!!eps.aired && s > eps.aired[0]} value={e} onChange={ev => onChange(jump(s, +ev.target.value, eps))} aria-label={`Last episode watched in season ${s}`} aria-valuetext={e ? `Episode ${e} of ${n}` : 'Not started'} className="w-full max-w-md accent-mine" />
       )) : null}
       {(rest == null || rest > 1) && !done && <button onClick={() => onChange(finish(value, eps))} className="btn btn-2">Finished season</button>}
       </div>}

@@ -11,6 +11,7 @@ All notable changes to WatchNexta. Newest first.
 - Show sheet: opens faster (0.35s), solid close button, genres as plain text, rating scale is one joined bar, *More like this* only lists shows sharing a genre, and the "Streaming info isn't available" message has *Try again*.
 - Settings icon is now a gear; Settings lists keyboard shortcuts (desktop). Eyebrow labels are 12px; the library subtitle has more contrast.
 - Show sheet reads first, logs second: Progress is one summary line ("S5 · E2 of 8 · 6 left this season") with the next-episode button and an *Edit* toggle for the season stepper and episode grid; *Loved it / Dropped* and *Your rating* moved below the overview.
+- Progress keeps each season's episode count when TMDB is unreachable, and the long-season slider stops at the last aired episode.
 - Every progress change shows an undo toast. Toasts now appear inside an open sheet, so *Undo* can be clicked there (an open sheet blocks clicks outside it).
 - Assumed progress (never confirmed) is shown in white, not your colour, with *That's right* to confirm it.
 - One consistent look for controls across the app: shared button, toggle-chip, input/select and link styles (44px tall). Toggles and filters that are on are now white everywhere (votes, genres, rating histogram, decade range); amber is kept for the current tab, the main action and your own rating and progress.
