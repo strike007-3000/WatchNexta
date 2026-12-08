@@ -1,10 +1,12 @@
 # Changelog
 
 All notable changes to WatchNexta. Newest first.
+- Hosted Workers AI failed with an HTML 500: Cloudflare retired `@cf/meta/llama-3.1-8b-instruct-fp8` on 2026-11-20. The default is now `@cf/meta/llama-3.2-3b-instruct`, and `/api/ai` returns the Workers AI error message (502) instead of crashing.
 
 ## 2026-12-08
 
 ### Fixed
+- Hosted Workers AI failed with an HTML 500: Cloudflare retired `@cf/meta/llama-3.1-8b-instruct-fp8` on 2026-11-20. The default is now `@cf/meta/llama-3.2-3b-instruct`, and `/api/ai` returns the Workers AI error message (502) instead of crashing.
 - *This week* on the On air tab stayed empty for up to a day on devices whose season data was checked before the update; shows saved without next-episode data are now re-checked on the next app open.
 
 ### Added

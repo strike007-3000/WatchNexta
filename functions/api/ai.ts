@@ -9,6 +9,10 @@ export const onRequestPost: PagesFunction<Env> = async ({ request, env }) => {
   if (!Array.isArray(messages) || JSON.stringify(messages).length > 40_000) return Response.json({ error: 'Bad request' }, { status: 400 })
   // Known text-model families only, so the passphrase can't be used to run costly image or audio models.
   if (model && !/^@cf\/(meta|mistral|mistralai|qwen|google|deepseek-ai|openai|ibm-granite|microsoft)\/[\w.-]+$/.test(model)) return Response.json({ error: 'Bad model' }, { status: 400 })
-  const out = await env.AI.run((model || '@cf/meta/llama-3.1-8b-instruct-fp8') as any, { messages, max_tokens: 2000 })
-  return Response.json(out)
+  try {
+    return Response.json(await env.AI.run((model || '@cf/meta/llama-3.2-3b-instruct') as any, { messages, max_tokens: 2000 }))
+  } catch (e) {
+    // Workers AI errors (deprecated model, quota) are readable; pass them on instead of Cloudflare's HTML 500 page.
+    return Response.json({ error: String((e as Error)?.message ?? e) }, { status: 502 })
+  }
 }
