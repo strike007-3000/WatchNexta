@@ -1,0 +1,17 @@
+# Daily push notifications (workers/notify.ts). Copy to workers/wrangler.toml (gitignored), paste the same KV id as the Pages
+# project, then: npx wrangler secret put TMDB_READ_TOKEN / VAPID_PUBLIC_KEY / VAPID_PRIVATE_KEY -c workers/wrangler.toml
+name = "watchcue-notify"
+main = "notify.ts"
+compatibility_date = "2026-11-01"
+
+[[kv_namespaces]]
+binding = "STORE"
+id = "<same namespace id as the Pages project>"
+
+# Times are UTC. Several runs because the free plan allows 50 outside requests per run: each run checks the next ~40 shows.
+[triggers]
+crons = ["0,20,40 6-8 * * *"]
+
+[vars]
+TZ = "Europe/Berlin"            # whose "today" counts as air day
+VAPID_SUBJECT = "https://<your-site>.pages.dev" # sent to Apple/Google as the contact; your site URL is enough

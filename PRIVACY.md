@@ -1,6 +1,6 @@
 # Privacy Policy
 
-_Last updated: 28 November 2026_
+_Last updated: 8 December 2026_
 
 WatchNexta is an open-source app that runs in your browser. It has no accounts, no analytics, no ads and no tracking cookies.
 
@@ -22,13 +22,14 @@ Everything you import or create is stored in your browser's **IndexedDB** (older
 | [YouTube (privacy-enhanced mode)](https://policies.google.com/privacy) | Video ID | Only when you press **Play trailer** |
 | AI provider you choose (Gemini direct or via `/api/gemini`, Anthropic, OpenAI, OpenRouter, Cloudflare Workers AI) | Your library titles and ratings, your request text, and candidate titles | Only when you press **Re-rank** with AI turned on |
 | Local AI (Ollama, LM Studio) | Same as above | Stays on your machine |
+| Apple, Google, Mozilla or Microsoft push service (whichever your browser uses) | An encrypted notification (they can't read it), and when it was sent | Only if you turn on notifications: a test right away, then on days something you follow airs |
 | [DiceBear](https://www.dicebear.com/legal/privacy-policy/) | A random avatar seed (never your name) | Showing profile avatars |
 
 Each service handles that data under its own privacy policy. Your IP address and browser details reach any service your browser contacts.
 
 ## Hosted copies
 
-If WatchNexta is deployed to Cloudflare Pages, TMDB and Workers AI requests pass through Cloudflare Pages Functions. Cloudflare may log requests under [its privacy policy](https://www.cloudflare.com/privacypolicy/). The functions store nothing, except `/api/store` and `/api/profiles` when the optional `STORE` KV namespace is bound: they keep your library, Up next, dismissed picks, season data, last-visit date and profiles (names, avatar seeds, salted PIN hashes) in that site owner's Cloudflare account. A passphrase cookie (`wc_pass`) is set after you enter the site passphrase; it holds only the sign-in time and a signature, and is used for nothing else. With `STORE` bound, failed sign-ins are counted per IP address for 15 minutes to slow guessing. Once you open a profile, a second cookie (`wc_prof`, 30 days) holds only that profile's id, the time and a signature, so the server knows whose data to load. Wrong PINs are counted per profile for 15 minutes (`pinfail:<id>` in KV), then the count expires.
+If WatchNexta is deployed to Cloudflare Pages, TMDB and Workers AI requests pass through Cloudflare Pages Functions. Cloudflare may log requests under [its privacy policy](https://www.cloudflare.com/privacypolicy/). The functions store nothing, except `/api/store` and `/api/profiles` when the optional `STORE` KV namespace is bound: they keep your library, Up next, dismissed picks, season data, last-visit date and profiles (names, avatar seeds, salted PIN hashes) in that site owner's Cloudflare account. A passphrase cookie (`wc_pass`) is set after you enter the site passphrase; it holds only the sign-in time and a signature, and is used for nothing else. With `STORE` bound, failed sign-ins are counted per IP address for 15 minutes to slow guessing. Once you open a profile, a second cookie (`wc_prof`, 30 days) holds only that profile's id, the time and a signature, so the server knows whose data to load. If you turn on notifications, KV also keeps that profile's push subscription for each device (a push-service address and keys, no name or contact details) and the notify Worker's list of what it sent today; *Turn off* removes the device. The notify Worker reads your library from KV and asks TMDB about your shows each morning. Wrong PINs are counted per profile for 15 minutes (`pinfail:<id>` in KV), then the count expires.
 
 `npm run deploy` leaves `library.json` out of the deployed site. A deployment that bundles one anyway makes that library visible to anyone who can pass the passphrase, or to everyone if the project fails open.
 

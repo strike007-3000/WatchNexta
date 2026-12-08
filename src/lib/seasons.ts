@@ -32,6 +32,10 @@ export function due(shows: Show[], map: SeasonMap, now = Date.now()): number[] {
   })
 }
 
+/** Season n of a show is not news: 👎, marked watched/skipped (`tmdbId:n`), or your progress has started or passed it. Shared by the New seasons tab and push alerts. */
+export const seasonHidden = (show: Show, n: number, hide: Set<string>) =>
+  show.vote === -1 || hide.has(`${show.tmdbId}:${n}`) || !!(show.progress && (show.progress[0] > n || (show.progress[0] === n && show.progress[1] > 0)))
+
 export interface NewSeason { show: Show; n: number; air: string; days: number }
 
 /** Your previous visit day, kept for the whole day you come back. Feed it the stored value and today. */
@@ -52,7 +56,7 @@ export function newSeasons(shows: Show[], map: SeasonMap, dismissed: string[], n
     // Earliest season in the window you haven't marked: watch S3 first, then S4 appears.
     const hit = (m ? seasonsOf(m) : [])
       .map(([n, air]) => ({ n, air, days: daysBetween(t, air) }))
-      .filter(x => inRange(x.days) && !hide.has(`${show.tmdbId}:${x.n}`) && !(show.progress && (show.progress[0] > x.n || (show.progress[0] === x.n && show.progress[1] > 0))))
+      .filter(x => inRange(x.days) && !seasonHidden(show, x.n, hide))
       .sort((a, b) => a.n - b.n)[0]
     return hit ? [{ show, ...hit }] : []
   }).sort((a, b) => a.air.localeCompare(b.air))

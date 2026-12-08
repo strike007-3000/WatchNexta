@@ -89,6 +89,17 @@ Everything is gated by `functions/_middleware.ts`: visitors must enter `SITE_PAS
 
 The production build hides key fields in Settings: TMDB goes through the proxy and AI is limited to Workers AI and local models. Free-tier limits (100k function requests, 10k Workers AI neurons and 1,000 KV writes a day; the default 8B model costs roughly 40–50 neurons per re-rank) just fail requests when hit; there is no billing.
 
+### Push notifications (optional)
+
+Notifications on the day a new season premieres (any library show) or a new episode airs (any running library show, unless your progress shows you've watched it). Needs `STORE`. Free tier is enough.
+
+1. `npm run vapid` prints a key pair. Add `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY` and `VAPID_SUBJECT` (your site URL, e.g. `https://watchcue.pages.dev`) to the Pages project's secrets, then redeploy.
+2. `cp workers/wrangler.example.toml workers/wrangler.toml`, paste the same KV id, set `VAPID_SUBJECT`, `TZ` and the cron times (UTC) to taste.
+3. `npx wrangler secret put TMDB_READ_TOKEN -c workers/wrangler.toml`, and the same for `VAPID_PUBLIC_KEY` and `VAPID_PRIVATE_KEY`. Then `npm run deploy:notify`.
+4. On your phone: iPhone needs iOS 16.4+ and the site added to the Home Screen (Share → Add to Home Screen; re-add it if the icon is older than this feature). Open it from there, then Settings → *Notifications* → *Turn on notifications*. A test notification arrives right away.
+
+The Worker runs a few times each morning because the free plan allows 50 outside requests per run; each run checks the next ~40 still-running shows. Ended shows (end year before last year, or TMDB says Ended/Canceled) are skipped for good.
+
 ## Docs
 
 - [Architecture](docs/ARCHITECTURE.md): how the code is laid out and how data flows.
