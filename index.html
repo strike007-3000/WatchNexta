@@ -6,6 +6,8 @@
     <meta name="theme-color" content="#0d1115" />
     <meta name="description" content="Import your IMDb history, see your taste, and get your next series." />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <!-- With credentials: the passphrase gate covers every file, and the phone fetches this when you add the app to the Home Screen. -->
+    <link rel="manifest" href="/manifest.webmanifest" crossorigin="use-credentials" />
     <!-- Posters come from TMDB; open that connection while the app loads. The background also reads it with CORS. -->
     <link rel="preconnect" href="https://image.tmdb.org" />
     <link rel="preconnect" href="https://image.tmdb.org" crossorigin />

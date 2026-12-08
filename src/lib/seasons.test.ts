@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { due, newSeasons, nextVisits, seasonInfo, seasonLabel } from './seasons.ts'
+import { due, episodeLabel, newSeasons, nextVisits, seasonInfo, seasonLabel, thisWeek } from './seasons.ts'
 import type { Show } from './types.ts'
 
 const now = new Date('2026-11-28T12:00:00')
@@ -67,4 +67,15 @@ test('newSeasons hides a season you have started or passed', () => {
   const at = now.getTime(), map = { 1: { n: 3, air: '2026-11-24', at }, 2: { n: 3, air: '2026-11-24', at } }
   const out = newSeasons([{ ...show(1), progress: [3, 1] }, { ...show(2), progress: [3, 0] }], map, [], now)
   assert.deepEqual(out.map(x => x.show.tmdbId), [2])
+})
+
+test('thisWeek lists next episodes in the coming 7 days that you have not passed', () => {
+  const at = now.getTime(), ep = (s: number, e: number, air: string) => ({ ep: [s, e, air] as [number, number, string], at })
+  const shows = [show(1), show(2), show(3), show(4), { ...show(5), progress: [1, 8] as [number, number] }, { ...show(6), vote: -1 as const }, show(7), { ...show(8), progress: [1, 7] as [number, number] }]
+  const map = { 1: ep(1, 8, '2026-12-01'), 2: ep(2, 3, '2026-11-28'), 3: ep(1, 5, '2026-12-05'), 4: ep(3, 1, '2026-11-30'), 5: ep(1, 8, '2026-11-30'), 6: ep(1, 2, '2026-11-29'), 7: ep(1, 2, '2026-11-27'), 8: ep(1, 8, '2026-11-29') }
+  const out = thisWeek(shows, map, now)
+  assert.deepEqual(out.map(x => x.show.tmdbId), [2, 8, 1], 'today first; 7 days out, episode 1s, watched, 👎 and past dates are left out')
+  assert.equal(episodeLabel(out[0], 'Netflix'), 'S2 E3 · today · Netflix')
+  assert.equal(episodeLabel(out[1]), 'S1 E8 · tomorrow')
+  assert.deepEqual(seasonInfo({ seasons: [], next_episode_to_air: { season_number: 1, episode_number: 8, air_date: '2026-12-10' } }, at).ep, [1, 8, '2026-12-10'])
 })

@@ -22,14 +22,14 @@ The name says what it does: what to watch next, from what you've already watched
 - **Taste DNA**: a one-line filter bar that opens into rating bars, genre chips (match **All** or **Any**) and a decade scrubber, all filtering your library live.
 - **Ambient cinema**: the page takes on the colour and blurred image of whichever show you're looking at.
 - **Tonight's 10**: a swipe deck of TMDB recommendations dealt ten at a time, each with a match percentage and the shows that led to it. Right saves to Watchlist, left skips.
-- **New seasons**: a tab of shows in your library with a new season airing in the past or next two weeks, with the air date and where it streams in your country. Seasons that aired since your last visit are grouped under *While you were away*, so nothing is missed while the app is closed. Refreshed from TMDB once a day. Mark a season watched (or skip an upcoming one) and it stays off the list until the next season.
+- **On air**: a tab of shows in your library with a new season airing in the past or next two weeks, plus *This week*: next episodes airing in the coming 7 days, with the air date and where it streams in your country. Seasons that aired since your last visit are grouped under *While you were away*, so nothing is missed while the app is closed. Refreshed from TMDB once a day. Mark a season watched (or skip an upcoming one) and it stays off the list until the next season.
 - **Undo**: removing a show from your library can be undone for a few seconds; in For you, `Z` or the Undo button takes back your last few saves or skips, including ones made from a show's details.
 - **Links and Back**: the address bar follows the tab and any open sheet (a show, a pick, Settings), so refresh keeps your place, Back closes a sheet, and a link reopens it.
 - **👍 / 👎**: mark a library show *Loved it* (counts double for picks) or *Dropped* (pushes its picks down, no new-season alerts). No ratings needed, but you can set or clear your own 1–10 rating on any library show (imported, starter or added by hand); it weights your picks and the *Top rated* sort.
 - **My services**: choose your streaming services in Settings and filter Library, For you and Watchlist to what you can watch now. Library shows and Watchlist picks whose services aren't known for your country yet (e.g. right after changing country) stay visible.
 - **Add a show**: search TMDB (or TVmaze without a key) by title (the library's *Recently added* sort lists hand-added shows newest first); tap a result to preview its poster, synopsis and country before adding, so same-name shows are easy to tell apart. **+ Add** adds in one tap.
 - **Progress**: each show's sheet shows where you are ("S5 · E2 of 8 · 6 left this season") with a one-tap *Watched* button that rolls into the next season. *Edit* opens a season stepper and a grid of episodes to tap. Library shows start as caught up to what has aired, and New-season shows as caught up to the season before (confirm with *That's right*). Every change can be undone, and library tiles show where you are.
-- **More like this**: each library show's sheet lists similar shows; *Coming later* on the New tab lists premieres further out (each can be skipped from its sheet); cards show status and season count (e.g. *Canceled · 1 season*).
+- **More like this**: each library show's sheet lists similar shows; *Coming later* on the On air tab lists premieres further out (each can be skipped from its sheet); cards show status and season count (e.g. *Canceled · 1 season*).
 - **Any country**: a show's sheet lets you switch country to see where it streams, and lists the countries where your own services carry it.
 - **Family profiles**: each person picks their profile and opens it with a PIN; libraries, Watchlist, votes and settings are separate. Needs the `STORE` KV namespace.
 - **Mood chips**: one-tap AI re-rank prompts when AI picks are on.
@@ -88,6 +88,17 @@ Everything is gated by `functions/_middleware.ts`: visitors must enter `SITE_PAS
 **Profiles:** with `STORE` bound, the first visit after this update asks you to create your profile (name, avatar, PIN). It keeps your existing library. Add family members from your avatar menu → Manage profiles. Anyone can change their own name and avatar under avatar menu → Edit profile. A forgotten PIN: the owner sets a new one under Manage profiles → Reset a PIN; the profile keeps its library. If the owner is locked out of their own profile, wait out the 15-minute lockout; the owner's sign-in lasts 30 days per browser. Without `PROFILE_SECRET` the app stays on a "Couldn't reach profiles" screen.
 
 The production build hides key fields in Settings: TMDB goes through the proxy and AI is limited to Workers AI and local models. Free-tier limits (100k function requests, 10k Workers AI neurons and 1,000 KV writes a day; the default 8B model costs roughly 40–50 neurons per re-rank) just fail requests when hit; there is no billing.
+
+### Push notifications (optional)
+
+Notifications on the day a new season premieres (any library show) or a new episode airs (any running library show, unless your progress shows you've watched it). Needs `STORE`. Free tier is enough.
+
+1. `npm run vapid` prints a key pair. Add `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY` and `VAPID_SUBJECT` (your site URL, e.g. `https://watchcue.pages.dev`) to the Pages project's secrets, then redeploy.
+2. `cp workers/wrangler.example.toml workers/wrangler.toml`, paste the same KV id, set `VAPID_SUBJECT`, `TZ` and the cron times (UTC) to taste.
+3. `npx wrangler secret put TMDB_READ_TOKEN -c workers/wrangler.toml`, and the same for `VAPID_PUBLIC_KEY` and `VAPID_PRIVATE_KEY`. Then `npm run deploy:notify`.
+4. On your phone: iPhone needs iOS 16.4+ and the site added to the Home Screen (Share → Add to Home Screen; re-add it if the icon is older than this feature). Open it from there, then Settings → *Notifications* → *Turn on notifications*. A test notification arrives right away.
+
+The Worker runs a few times each morning because the free plan allows 50 outside requests per run; each run checks the next ~40 still-running shows. Ended shows (end year before last year, or TMDB says Ended/Canceled) are skipped for good.
 
 ## Docs
 

@@ -21,7 +21,7 @@ const show = rec({
 })
 export const validLibrary = rec({ region: str, shows: arr(show) })
 const upNext = rec({ ...candidate, score: num, because: arr(rec({ title: str, yourRating: opt(num) })) })
-const season = rec({ s: opt(arr(v => Array.isArray(v) && v.length === 2 && num(v[0]) && str(v[1]))), n: opt(num), air: opt(str), last: opt(str), at: num })
+const season = rec({ s: opt(arr(v => Array.isArray(v) && v.length === 2 && num(v[0]) && str(v[1]))), ep: opt(v => Array.isArray(v) && v.length === 3 && num(v[0]) && num(v[1]) && str(v[2])), n: opt(num), air: opt(str), last: opt(str), at: num })
 
 export const SHAPES: Record<string, V> = {
   'wc:library': v => v === null || validLibrary(v),
