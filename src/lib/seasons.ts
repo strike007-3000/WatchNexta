@@ -1,7 +1,7 @@
 import type { Show } from './types'
 
-/** What a daily TMDB check learned about one show. `s`: every dated season 2+ as [number, air date]. `ep`: next episode as [season, episode, air date]. `n`/`air`: older single-season format, still read. */
-export interface SeasonInfo { s?: [number, string][]; ep?: [number, number, string]; n?: number; air?: string; last?: string; at: number }
+/** What a daily TMDB check learned about one show. `s`: every dated season 2+ as [number, air date]. `ep`: next episode as [season, episode, air date], null if none (missing = checked before next episodes were saved). `n`/`air`: older single-season format, still read. */
+export interface SeasonInfo { s?: [number, string][]; ep?: [number, number, string] | null; n?: number; air?: string; last?: string; at: number }
 const seasonsOf = (m: SeasonInfo): [number, string][] => m.s ?? (m.n && m.air ? [[m.n, m.air]] : [])
 export type SeasonMap = Record<number, SeasonInfo>
 
@@ -17,16 +17,16 @@ const daysBetween = (from: string, to: string) => Math.round((Date.parse(to) - D
 export function seasonInfo(d: any, now = Date.now()): SeasonInfo {
   const s = (d.seasons ?? []).filter((x: any) => x.season_number >= 2 && x.air_date).map((x: any) => [x.season_number, x.air_date] as [number, string])
   const e = d.next_episode_to_air
-  return { s, ep: e?.air_date ? [e.season_number, e.episode_number, e.air_date] : undefined, last: d.last_air_date || undefined, at: now }
+  return { s, ep: e?.air_date ? [e.season_number, e.episode_number, e.air_date] : null, last: d.last_air_date || undefined, at: now }
 }
 
-/** Shows worth checking: running, or ended within the past year, and not checked in the last 24 hours. */
+/** Shows worth checking: running, or ended within the past year, and not checked in the last 24 hours (or never with next-episode data). */
 export function due(shows: Show[], map: SeasonMap, now = Date.now()): number[] {
   const thisYear = new Date(now).getFullYear()
   return shows.flatMap(s => {
     if (!s.tmdbId || s.vote === -1) return []
     const m = map[s.tmdbId]
-    if (m && now - m.at < DAY) return []
+    if (m && 'ep' in m && now - m.at < DAY) return [] // no `ep`: saved by an older version, re-check now so This week fills in
     if (s.endYear && s.endYear < thisYear - 1) return []
     if (s.endYear && m?.last && now - Date.parse(m.last) > YEAR) return []
     return [s.tmdbId]
