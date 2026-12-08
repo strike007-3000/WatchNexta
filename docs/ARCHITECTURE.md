@@ -68,7 +68,7 @@ Internal names keep the old `watchcue` spelling on purpose: the IndexedDB name, 
 | `wc:upNext` | Saved recommendations (the Watchlist tab; key name kept from when it was called Up next) |
 | `wc:dismissed` | Dismissed TMDB ids |
 | `wc:settings` | Region, TMDB token, AI settings, chosen streaming services |
-| `wc:seasons` | Per TMDB id: every dated season 2+ and its air date, the next episode (`ep`: season, episode, air date), last air date, when it was checked |
+| `wc:seasons` | Per TMDB id: every dated season 2+ and its air date, the next episode (`ep`: season, episode, air date, or `null` if none; an entry without `ep` is re-checked at once), last air date, when it was checked |
 | `wc:seasonDismissed` | Hidden new seasons as `tmdbId:season` |
 | `wc:visits` | `{ prev, last }` visit days for *While you were away* |
 | `wc:recInfo` | Per TMDB id: status, season count, providers, country, fetch time (week-long cache, not synced) |

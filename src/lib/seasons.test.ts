@@ -27,8 +27,9 @@ test('newSeasons keeps ±14 days, drops dismissed, sorts by air date', () => {
 test('due skips recent checks, long-ended shows, and shows without a TMDB id', () => {
   const t = now.getTime()
   const shows = [show(1), show(2), show(3, 2020), show(4, 2026), show(5, 2025), { ...show(6), tmdbId: undefined }]
-  const map = { 2: { at: t - 1000 }, 5: { last: '2025-03-01', at: t - 2 * 864e5 } }
+  const map = { 2: { ep: null, at: t - 1000 }, 5: { last: '2025-03-01', at: t - 2 * 864e5 } }
   assert.deepEqual(due(shows, map, t), [1, 4])
+  assert.deepEqual(due([show(2)], { 2: { at: t - 1000 } }, t), [2], 'checked today by an older version without next episodes: re-check')
 })
 
 test('since: a last visit older than 14 days widens the past window; visits keep the previous day all day', () => {
