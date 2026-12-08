@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { parseImdbCsv } from '../lib/csv'
 import { enrichShow, img, pool, probeTmdb, stripTags, tmdbDetails, type Tmdb } from '../lib/enrich'
 import { mergeLibrary } from '../lib/library'
-import { currentSub, disablePush, enablePush, pushSupport } from '../lib/push'
+import { disablePush, enablePush, pushEnrolled, pushSupport } from '../lib/push'
 import { validLibrary } from '../lib/shape'
 import type { Library, Show } from '../lib/types'
 import { ask, PRESETS, presetOf, type AiSettings } from '../services/aiRecommender'
@@ -169,7 +169,7 @@ function Notifications() {
   const [on, setOn] = useState<boolean>()
   const [busy, setBusy] = useState(false)
   const [msg, setMsg] = useState('')
-  useEffect(() => { if (support === 'ok') currentSub().then(s => setOn(!!s && Notification.permission === 'granted'), () => setOn(false)) }, [support])
+  useEffect(() => { if (support === 'ok') pushEnrolled().then(setOn, () => setOn(false)) }, [support])
   const act = (fn: () => Promise<void>, done: string, next: boolean) => async () => {
     setBusy(true); setMsg('')
     try { await fn(); setOn(next); setMsg(done) } catch (e) { setMsg((e as Error).message) } finally { setBusy(false) }
@@ -184,7 +184,7 @@ function Notifications() {
         : <div className="flex flex-wrap gap-3">
           {on ? <>
             <Btn disabled={busy} onClick={act(enablePush, 'Test sent. It should arrive in a few seconds.', true)}>Send test notification</Btn>
-            <Btn disabled={busy} onClick={act(disablePush, 'Notifications are off on this device.', false)}>Turn off</Btn>
+            <Btn disabled={busy} onClick={act(disablePush, 'Notifications are off for this profile on this device.', false)}>Turn off</Btn>
           </> : <Btn primary disabled={busy} onClick={act(enablePush, 'Notifications are on. A test is on its way.', true)}>Turn on notifications</Btn>}
         </div>}
       {msg && <p role="status" className="text-sm text-dim">{msg}</p>}

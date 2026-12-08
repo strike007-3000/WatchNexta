@@ -6,9 +6,17 @@ export function pushSupport(): 'ok' | 'install' | 'no' {
   return /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.maxTouchPoints > 1 && /Macintosh/.test(navigator.userAgent)) ? 'install' : 'no'
 }
 
-export async function currentSub() {
+async function currentSub() {
   const reg = await navigator.serviceWorker.getRegistration('/')
   return (await reg?.pushManager.getSubscription()) ?? null
+}
+
+/** True when this device is signed up for the signed-in profile. Another profile's sign-up on the same phone doesn't count. */
+export async function pushEnrolled() {
+  const sub = await currentSub()
+  if (!sub || Notification.permission !== 'granted') return false
+  const r = await fetch(`/api/push?endpoint=${encodeURIComponent(sub.endpoint)}`)
+  return r.ok && (await r.json() as { enrolled: boolean }).enrolled
 }
 
 async function send(method: 'POST' | 'DELETE', body: unknown) {
@@ -30,9 +38,8 @@ export async function enablePush() {
   await send('POST', sub.toJSON())
 }
 
+/** Stops pushes for the signed-in profile on this device. The browser subscription stays: other profiles on this phone may still use it. */
 export async function disablePush() {
   const sub = await currentSub()
-  if (!sub) return
-  await send('DELETE', { endpoint: sub.endpoint }).catch(() => {}) // the Worker also drops dead subscriptions on its own
-  await sub.unsubscribe()
+  if (sub) await send('DELETE', { endpoint: sub.endpoint })
 }

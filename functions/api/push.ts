@@ -1,5 +1,5 @@
 // Cloudflare Pages Function: push notification sign-up, behind the SITE_PASSPHRASE gate.
-// GET → VAPID public key · POST {subscription} → save it for this profile and send a test notification · DELETE {endpoint} → remove it.
+// GET ?endpoint= → VAPID public key and whether this profile gets pushes on that device · POST {subscription} → save it for this profile and send a test notification · DELETE {endpoint} → remove it.
 import { gone, sendPush, validSub, type Sub } from '../../src/server/webpush'
 import { profileFromCookie, readProfiles, storeKey } from '../../src/server/profiles'
 
@@ -9,10 +9,14 @@ const MAX_DEVICES = 10
 export const onRequest: PagesFunction<Env> = async ({ request, env }) => {
   const { STORE, VAPID_PUBLIC_KEY: publicKey, VAPID_PRIVATE_KEY: privateKey } = env
   if (!STORE || !publicKey || !privateKey) return Response.json({ error: 'Push is not set up on this site' }, { status: 503 })
-  if (request.method === 'GET') return Response.json({ key: publicKey })
-
   const profiles = await readProfiles(STORE), me = await profileFromCookie(env.PROFILE_SECRET ?? '', request.headers.get('cookie'))
   const kvKey = storeKey(profiles, me, 'push:subs')
+  if (request.method === 'GET') {
+    // The browser's subscription is shared by every profile on the device; sign-up is per profile.
+    const ep = new URL(request.url).searchParams.get('endpoint')
+    const mine: Sub[] = kvKey && ep ? JSON.parse((await STORE.get(kvKey)) ?? '[]') : []
+    return Response.json({ key: publicKey, enrolled: mine.some(s => s.endpoint === ep) }, { headers: { 'cache-control': 'no-store' } })
+  }
   if (!kvKey) return Response.json({ error: 'Pick a profile first' }, { status: 401 })
   if (Number(request.headers.get('content-length')) > 4000) return Response.json({ error: 'Too large' }, { status: 413 })
   const body = (await request.json().catch(() => null)) as any
