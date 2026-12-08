@@ -7,7 +7,7 @@ export interface AiPreset { id: string; label: string; kind: AiKind; baseUrl: st
 export interface AiSettings { preset: string; apiKey?: string; model?: string; baseUrl?: string }
 
 export const PRESETS: AiPreset[] = [
-  { id: 'cloudflare', label: 'Cloudflare Workers AI (hosted)', kind: 'cloudflare', baseUrl: '/api/ai', model: '@cf/meta/llama-3.2-3b-instruct', needsKey: false },
+  { id: 'cloudflare', label: 'Cloudflare Workers AI (hosted)', kind: 'cloudflare', baseUrl: '/api/ai', model: '@cf/ibm-granite/granite-4.0-h-micro', needsKey: false },
   { id: 'gemini-hosted', label: 'Google Gemini (hosted key)', kind: 'cloudflare', baseUrl: '/api/gemini', model: 'gemini-2.5-flash', needsKey: false },
   { id: 'gemini', label: 'Google Gemini', kind: 'openai', baseUrl: 'https://generativelanguage.googleapis.com/v1beta/openai', model: 'gemini-2.5-flash', needsKey: true },
   { id: 'anthropic', label: 'Anthropic Claude', kind: 'anthropic', baseUrl: 'https://api.anthropic.com/v1', model: 'claude-haiku-5-5', needsKey: true },
