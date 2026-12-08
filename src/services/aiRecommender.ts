@@ -7,7 +7,7 @@ export interface AiPreset { id: string; label: string; kind: AiKind; baseUrl: st
 export interface AiSettings { preset: string; apiKey?: string; model?: string; baseUrl?: string }
 
 export const PRESETS: AiPreset[] = [
-  { id: 'cloudflare', label: 'Cloudflare Workers AI (hosted)', kind: 'cloudflare', baseUrl: '/api/ai', model: '@cf/meta/llama-3.1-8b-instruct-fp8', needsKey: false },
+  { id: 'cloudflare', label: 'Cloudflare Workers AI (hosted)', kind: 'cloudflare', baseUrl: '/api/ai', model: '@cf/ibm-granite/granite-4.0-h-micro', needsKey: false },
   { id: 'gemini-hosted', label: 'Google Gemini (hosted key)', kind: 'cloudflare', baseUrl: '/api/gemini', model: 'gemini-2.5-flash', needsKey: false },
   { id: 'gemini', label: 'Google Gemini', kind: 'openai', baseUrl: 'https://generativelanguage.googleapis.com/v1beta/openai', model: 'gemini-2.5-flash', needsKey: true },
   { id: 'anthropic', label: 'Anthropic Claude', kind: 'anthropic', baseUrl: 'https://api.anthropic.com/v1', model: 'claude-haiku-5-5', needsKey: true },
@@ -58,7 +58,7 @@ export async function rerank(s: AiSettings, request: string, liked: string[], ca
   return parseRerank(await ask(s, system, user), candidates.map(c => c.id))
 }
 
-/** Pulls the [{id, why}] array out of a chatty reply and keeps only ids we offered. */
+/** Pulls the [{id, why}] array out of a chatty reply and keeps only ids we offered, each once. */
 export function parseRerank(text: string, ids: number[]) {
   const bad = new Error('The model did not return a list. Try again or pick another model.')
   // Non-greedy and anchored on "[{" so bracketed prose around the array is ignored.
@@ -67,5 +67,6 @@ export function parseRerank(text: string, ids: number[]) {
   let list: { id: number; why: string }[]
   try { list = JSON.parse(json) } catch { throw bad }
   const valid = new Set(ids)
-  return list.filter(x => valid.has(Number(x.id))).map(x => ({ id: Number(x.id), why: String(x.why) }))
+  // delete() also drops repeats: small models sometimes list the same id twice.
+  return list.filter(x => valid.delete(Number(x.id))).map(x => ({ id: Number(x.id), why: String(x.why) }))
 }

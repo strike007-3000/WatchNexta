@@ -5,6 +5,8 @@ All notable changes to WatchNexta. Newest first.
 ## 2026-12-08
 
 ### Fixed
+- Hosted Workers AI failed with an HTML 500: Cloudflare retired `@cf/meta/llama-3.1-8b-instruct-fp8` on 2026-11-20. The default is now `@cf/ibm-granite/granite-4.0-h-micro` (about a third of Llama 3.2 3B's cost per re-rank, and steadier JSON in testing), and `/api/ai` returns the Workers AI error message (502) instead of crashing.
+- AI re-rank showed a show twice when the model listed its id twice; repeats are now dropped.
 - *This week* on the On air tab stayed empty for up to a day on devices whose season data was checked before the update; shows saved without next-episode data are now re-checked on the next app open.
 
 ### Added

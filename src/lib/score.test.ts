@@ -48,6 +48,7 @@ test('stripThinking removes reasoning blocks', () => {
 test('parseRerank ignores bracketed prose and drops ids it was not offered', () => {
   const out = parseRerank('Here are your picks [top 2]: [{"id":1,"why":"a"},{"id":99,"why":"made up"}] [end]', [1, 2])
   assert.deepEqual(out, [{ id: 1, why: 'a' }])
+  assert.deepEqual(parseRerank('[{"id":2,"why":"b"},{"id":2,"why":"again"},{"id":1,"why":"a"}]', [1, 2]), [{ id: 2, why: 'b' }, { id: 1, why: 'a' }])
   assert.throws(() => parseRerank('no list here [sorry]', [1]), /did not return a list/)
 })
 
