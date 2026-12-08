@@ -33,7 +33,7 @@ export function due(shows: Show[], map: SeasonMap, now = Date.now()): number[] {
   })
 }
 
-/** Season n of a show is not news: 👎, marked watched/skipped (`tmdbId:n`), or your progress has started or passed it. Shared by the New seasons tab and push alerts. */
+/** Season n of a show is not news: 👎, marked watched/skipped (`tmdbId:n`), or your progress has started or passed it. Shared by the On air tab and push alerts. */
 export const seasonHidden = (show: Show, n: number, hide: Set<string>) =>
   show.vote === -1 || hide.has(`${show.tmdbId}:${n}`) || !!(show.progress && (show.progress[0] > n || (show.progress[0] === n && show.progress[1] > 0)))
 

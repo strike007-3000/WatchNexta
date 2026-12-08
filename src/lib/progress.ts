@@ -19,7 +19,7 @@ function at(s: number, e: number, x: Eps, known?: number): Progress {
 /** Episodes aired in season s (all of them for past seasons). */
 const airedIn = (s: number, x: Eps) => (x.aired && x.aired[0] === s ? x.aired[1] : x.aired && s > x.aired[0] ? 0 : x.counts[s])
 
-/** Saved progress tidied for the current episode list; untracked shows count as watched up to the newest aired episode, or up to the end of season `upTo` (shows in the New tab); undefined without TMDB. */
+/** Saved progress tidied for the current episode list; untracked shows count as watched up to the newest aired episode, or up to the end of season `upTo` (shows in the On air tab); undefined without TMDB. */
 export function orDefault(p: Progress | undefined, x: Eps, upTo?: number): Progress | undefined {
   if (p) return at(p[0], p[1], x, p[2])
   if (upTo != null) return upTo < 1 ? at(1, 0, x) : at(upTo, x.counts[upTo] ?? 0, x) // a new season: assume everything before it

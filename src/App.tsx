@@ -286,7 +286,7 @@ export default function App({ me }: { me: PublicProfile | null }) {
   })() : undefined
   // Each view gets its own title, so tabs, history and screen readers can tell them apart.
   useEffect(() => {
-    const names: Record<Tab, string> = { library: 'Library', seasons: 'New seasons', foryou: 'For you', upnext: 'Watchlist' }
+    const names: Record<Tab, string> = { library: 'Library', seasons: 'On air', foryou: 'For you', upnext: 'Watchlist' }
     const panel: Record<string, string> = { settings: 'Settings', import: 'Import', add: 'Add a show', addProfile: 'Manage profiles', editProfile: 'Edit profile' }
     const sheet = openShow?.title ?? openRec?.rec.title ?? (open && panel[open.kind])
     document.title = [sheet, lib ? names[tab] : undefined, 'WatchNexta'].filter(Boolean).join(' · ')
@@ -311,7 +311,7 @@ export default function App({ me }: { me: PublicProfile | null }) {
   )
   const openShowHere = useMemo(() => openShow && { ...openShow, providers: providersIn(openShow, region, lib?.region), providersRegion: providersIn(openShow, region, lib?.region) ? region : undefined }, [openShow, region, lib?.region])
 
-  const tabs: [Tab, string, number?][] = [['library', 'Library', shows.length], ['seasons', 'New seasons', fresh.length], ['foryou', 'For you'], ['upnext', 'Watchlist', upNext.length]]
+  const tabs: [Tab, string, number?][] = [['library', 'Library', shows.length], ['seasons', 'On air', fresh.length], ['foryou', 'For you'], ['upnext', 'Watchlist', upNext.length]]
   // Thumb outline; flipped for thumbs-down.
   const thumb = (down?: boolean) => <svg aria-hidden width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={down ? 'rotate-180' : undefined}><path d="M7 10v12M15 5.88 14 10h5.83a2 2 0 0 1 1.92 2.56l-2.33 8A2 2 0 0 1 17.5 22H4a2 2 0 0 1-2-2v-8a2 2 0 0 1 2-2h2.76a2 2 0 0 0 1.79-1.11L12 2a3.13 3.13 0 0 1 3 3.88Z" /></svg>
   const icon = (d: string) => <svg width="18" height="18" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d={d} /></svg>
@@ -410,8 +410,8 @@ export default function App({ me }: { me: PublicProfile | null }) {
           </>
         ) : tab === 'seasons' ? (
           <section className="pt-10">
-            <p className="eyebrow mb-4">New seasons</p>
-            <h1 className="display mb-10 text-[clamp(3rem,9vw,4.5rem)]">Back <span className="amb-text">on air</span></h1>
+            <p className="eyebrow mb-4">On air</p>
+            <h1 className="display mb-10 text-[clamp(3rem,9vw,4.5rem)]">What's <span className="amb-text">new</span></h1>
             {away.length > 0 && <>
               <h2 className="eyebrow mb-4">While you were away <span className="text-dim">· since {new Date(visits.prev + 'T00:00').toLocaleDateString(undefined, { month: 'short', day: 'numeric' })}</span></h2>
               <div className="mb-12"><PosterGrid tiles={seasonTiles(away)} onFocus={onFocus} onOpen={id => setOpen({ kind: 'show', id })} /></div>
@@ -470,7 +470,7 @@ export default function App({ me }: { me: PublicProfile | null }) {
           {tabs.map(([t, label, n]) => (
             <button key={t} onClick={() => setTab(t)} aria-current={tab === t ? 'page' : undefined} className={`relative min-h-12 flex-1 rounded-full text-sm font-medium ${tab === t ? 'text-ink' : 'text-paper/70'}`}>
               {tab === t && <motion.span layoutId="mtab" className="absolute inset-0 rounded-full amb-bg" transition={{ type: 'spring', damping: 30, stiffness: 400 }} />}
-              <span className="relative">{t === 'seasons' ? 'New' : label} {n !== undefined && <span className="num text-xs opacity-60 max-[380px]:hidden">{n}</span>}</span>
+              <span className="relative">{label} {n !== undefined && <span className="num text-xs opacity-60 max-[380px]:hidden">{n}</span>}</span>
             </button>
           ))}
         </nav>
@@ -483,7 +483,7 @@ export default function App({ me }: { me: PublicProfile | null }) {
             <button onClick={() => { const key = `${openNew.show.tmdbId}:${openNew.n}`; setSeasonHidden(h => [...h, key]); notify(`Skipped: ${openNew.show.title} S${openNew.n}`, () => setSeasonHidden(h => h.filter(x => x !== key))); close() }} className="btn btn-2">
               Skip S{openNew.n}
             </button>
-            <span className="text-sm text-dim">Removes it from New seasons until S{openNew.n + 1}.</span>
+            <span className="text-sm text-dim">Removes it from On air until S{openNew.n + 1}.</span>
           </div>}
         </div>} rate={<div className="space-y-4">
           <div className="flex flex-wrap items-center gap-2" role="group" aria-label="How did you feel about it?">
