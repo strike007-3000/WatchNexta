@@ -13,7 +13,7 @@ import { NO_FILTERS, pass, type Filters } from './lib/filters'
 import { enrichShow, pool, probeTmdb, recInfoOf, tmdbClient, tmdbDetails } from './lib/enrich'
 import { progressLabel, type Progress } from './lib/progress'
 import { ProgressPanel } from './components/Progress'
-import { due, newSeasons, nextVisits, providersIn, seasonInfo, seasonLabel, today, type SeasonMap, type Visits } from './lib/seasons'
+import { due, episodeLabel, newSeasons, nextVisits, providersIn, seasonInfo, seasonLabel, thisWeek, today, type SeasonMap, type Visits } from './lib/seasons'
 import { mergeLibrary } from './lib/library'
 import { recommend } from './lib/score'
 import { KEYS, useLocal } from './lib/store'
@@ -230,6 +230,9 @@ export default function App({ me }: { me: PublicProfile | null }) {
   const away = visits.prev ? fresh.filter(x => x.days < 0 && x.air >= visits.prev!) : []
   const now = fresh.filter(x => !away.includes(x))
   const later = useMemo(() => newSeasons(shows, seasonMap, seasonHidden, new Date(), undefined, true).filter(x => !fresh.some(y => y.show.id === x.show.id)), [shows, seasonMap, seasonHidden, fresh, day]) // eslint-disable-line react-hooks/exhaustive-deps -- day re-runs it at midnight
+  // Next episodes of shows you're on, minus shows already in the season lists above.
+  const week = useMemo(() => thisWeek(shows, seasonMap, new Date()).filter(x => !fresh.some(y => y.show.id === x.show.id)), [shows, seasonMap, fresh, day]) // eslint-disable-line react-hooks/exhaustive-deps -- day re-runs it at midnight
+  const weekTiles: Tile[] = week.map(x => ({ key: x.show.id, title: x.show.title, poster: x.show.poster, sub: episodeLabel(x, providersIn(x.show, region, lib?.region)?.[0]?.name) }))
   const seasonTiles = (xs: typeof fresh): Tile[] => xs.map(x => ({ key: x.show.id, title: x.show.title, poster: x.show.poster, sub: seasonLabel(x, providersIn(x.show, region, lib?.region)?.[0]?.name) }))
 
   const byId = useMemo(() => new Map(shows.map(s => [s.id, s])), [shows])
@@ -416,6 +419,10 @@ export default function App({ me }: { me: PublicProfile | null }) {
             </>}
             <PosterGrid tiles={seasonTiles(now)} onFocus={onFocus} onOpen={id => setOpen({ kind: 'show', id })}
               empty={away.length > 0 ? null : <p className="py-20 text-center text-dim">No new seasons from your library in the past or next two weeks.{!tmdb && ' Season dates need TMDB.'}</p>} />
+            {week.length > 0 && <>
+              <h2 className="eyebrow mb-4 mt-12">This week <span className="text-dim">· new episodes</span></h2>
+              <PosterGrid tiles={weekTiles} onFocus={onFocus} onOpen={id => setOpen({ kind: 'show', id })} />
+            </>}
             {later.length > 0 && <>
               <h2 className="eyebrow mb-4 mt-12">Coming later</h2>
               <PosterGrid tiles={seasonTiles(later)} onFocus={onFocus} onOpen={id => setOpen({ kind: 'show', id })} />
