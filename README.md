@@ -87,7 +87,7 @@ Everything is gated by `functions/_middleware.ts`: visitors must enter `SITE_PAS
 
 **Profiles:** with `STORE` bound, the first visit after this update asks you to create your profile (name, avatar, PIN). It keeps your existing library. Add family members from your avatar menu → Manage profiles. Anyone can change their own name and avatar under avatar menu → Edit profile. A forgotten PIN: the owner sets a new one under Manage profiles → Reset a PIN; the profile keeps its library. If the owner is locked out of their own profile, wait out the 15-minute lockout; the owner's sign-in lasts 30 days per browser. Without `PROFILE_SECRET` the app stays on a "Couldn't reach profiles" screen.
 
-The production build hides key fields in Settings: TMDB goes through the proxy and AI is limited to Workers AI and local models. Free-tier limits (100k function requests, 10k Workers AI neurons and 1,000 KV writes a day; the default 8B model costs roughly 40–50 neurons per re-rank) just fail requests when hit; there is no billing.
+The production build hides key fields in Settings: TMDB goes through the proxy and AI is limited to Workers AI and local models. Free-tier limits (100k function requests, 10k Workers AI neurons and 1,000 KV writes a day; the default model, IBM Granite 4.0 H Micro, costs a few neurons per re-rank) just fail requests when hit; there is no billing. If Cloudflare retires the model saved in Settings → Model, clear the field to fall back to the default.
 
 ### Push notifications (optional)
 
