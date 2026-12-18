@@ -2,6 +2,7 @@ import { AnimatePresence, motion } from 'motion/react'
 import { createPortal } from 'react-dom'
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState, type ComponentProps, type ComponentType } from 'react'
 import { Ambient } from './components/Ambient'
+import { ContinueRow } from './components/ContinueRow'
 import { Detail } from './components/DetailSheet'
 import { ForYouDeck } from './components/ForYouDeck'
 import type { Settings } from './components/Panels'
@@ -9,6 +10,7 @@ import { PosterGrid, type Tile } from './components/PosterGrid'
 import { Avatar, changeProfile, Loading, ProfileForm, ResetPin, type PublicProfile } from './components/Profiles'
 import { Sheet } from './components/Sheet'
 import { TasteDNA } from './components/TasteDNA'
+import { inProgress } from './lib/continue'
 import { NO_FILTERS, pass, type Filters } from './lib/filters'
 import { enrichShow, pool, probeTmdb, recInfoOf, tmdbClient, tmdbDetails } from './lib/enrich'
 import { progressLabel, type Progress } from './lib/progress'
@@ -232,6 +234,8 @@ export default function App({ me }: { me: PublicProfile | null }) {
   const later = useMemo(() => newSeasons(shows, seasonMap, seasonHidden, new Date(), undefined, true).filter(x => !fresh.some(y => y.show.id === x.show.id)), [shows, seasonMap, seasonHidden, fresh, day]) // eslint-disable-line react-hooks/exhaustive-deps -- day re-runs it at midnight
   // Next episodes of shows you're on, minus shows already in the season lists above.
   const week = useMemo(() => thisWeek(shows, seasonMap, new Date()).filter(x => !fresh.some(y => y.show.id === x.show.id)), [shows, seasonMap, fresh, day]) // eslint-disable-line react-hooks/exhaustive-deps -- day re-runs it at midnight
+  // Continue watching: in-flight progress with something to watch now (a backlog or an episode that already aired), most overdue first. day re-runs it at midnight.
+  const cont = useMemo(() => inProgress(shows, seasonMap), [shows, seasonMap, day]) // eslint-disable-line react-hooks/exhaustive-deps -- day re-runs it at midnight
   const weekTiles: Tile[] = week.map(x => ({ key: x.show.id, title: x.show.title, poster: x.show.poster, sub: episodeLabel(x, providersIn(x.show, region, lib?.region)?.[0]?.name) }))
   const seasonTiles = (xs: typeof fresh): Tile[] => xs.map(x => ({ key: x.show.id, title: x.show.title, poster: x.show.poster, sub: seasonLabel(x, providersIn(x.show, region, lib?.region)?.[0]?.name) }))
 
@@ -299,12 +303,12 @@ export default function App({ me }: { me: PublicProfile | null }) {
   const moreLike = openShow?.recs?.filter(c => !ownedIds.has(c.tmdbId) && (!openShow.genres.length || c.genres.some(g => openShow.genres.includes(g)))).slice(0, 12)
   const openCandidate = (c: Candidate) => setOpen({ kind: 'rec', rec: upNext.find(u => u.tmdbId === c.tmdbId) ?? { ...c, score: 0, because: openShow ? [{ title: openShow.title }] : [] }, from: upNext.some(u => u.tmdbId === c.tmdbId) ? 'upnext' : 'deck' })
   const vote = (v: 1 | -1) => openShow && saveShows(cur => cur.map(s => (s.id === openShow.id ? { ...s, vote: s.vote === v ? undefined : v } : s)))
-  const track = (p?: Progress, quiet?: boolean) => {
-    if (!openShow) return
-    const id = openShow.id, was = openShow.progress, put = (v?: Progress) => saveShows(cur => cur.map(s => (s.id === id ? { ...s, progress: v } : s)))
+  const trackShow = (show: Show, p?: Progress, quiet?: boolean) => {
+    const id = show.id, was = show.progress, put = (v?: Progress) => saveShows(cur => cur.map(s => (s.id === id ? { ...s, progress: v } : s)))
     put(p)
-    if (!quiet) notify(`${openShow.title}: ${p ? progressLabel(p) : 'progress cleared'}`, () => put(was))
+    if (!quiet) notify(`${show.title}: ${p ? progressLabel(p) : 'progress cleared'}`, () => put(was))
   }
+  const track = (p?: Progress, quiet?: boolean) => { if (openShow) trackShow(openShow, p, quiet) }
   const rate = (r?: number) => openShow && saveShows(cur => cur.map(s => (s.id === openShow.id ? { ...s, yourRating: r } : s)))
   const servicesChip = mine.size > 0 && (
     <button onClick={() => setOnMine(m => !m)} aria-pressed={onMine} className="chip bg-ink-2/70">On my services</button>
@@ -392,6 +396,7 @@ export default function App({ me }: { me: PublicProfile | null }) {
                 {topGenres.length > 0 && <span className="text-paper/65">Mostly {topGenres.slice(0, -1).join(', ')}{topGenres.length > 1 ? ' & ' : ''}{topGenres.at(-1)}</span>}
               </h1>
             </section>
+            <ContinueRow items={cont} onOpen={id => setOpen({ kind: 'show', id })} onWatched={x => trackShow(x.show, x.next)} onFocus={onFocus} />
             <div className="mb-6 rounded-card bg-ink-2/55 px-5 py-3 ring-1 ring-line backdrop-blur-xl md:px-8 md:py-4">
               <TasteDNA shows={shows} f={f} set={setF} shown={visible.length} />
             </div>
