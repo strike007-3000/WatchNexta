@@ -2,6 +2,11 @@
 
 All notable changes to WatchNexta. Newest first.
 
+## 2026-12-18
+
+### Added
+- *Continue watching*: a strip of poster cards above the Library filters collects the shows you're partway through — where you are ("S2 E5 · 1 behind", "S3 E2 · 6 left") and a one-tap *Watched* button that steps your progress through the same undo toast as the sheet. Only shows with something to watch now appear: a backlog, or a next episode — or a queued season's premiere — that has already aired, most overdue first, then by title, capped at 12. Caught-up shows are left out — including ones sitting at an episode that hasn't aired yet, which *This week* on the On air tab covers — as are 👎, ended and untracked shows; the strip hides itself when there's nothing in flight. New: `src/lib/continue.ts` (with tests) and `src/components/ContinueRow.tsx`; the sheet's `track` in `App` is now `trackShow`, so both share one undo path.
+
 ## 2026-12-08
 
 ### Fixed
