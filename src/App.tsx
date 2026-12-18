@@ -401,7 +401,7 @@ export default function App({ me }: { me: PublicProfile | null }) {
               <TasteDNA shows={shows} f={f} set={setF} shown={visible.length} />
             </div>
             <div className="mb-6 flex flex-wrap items-center gap-3">
-              <input value={f.q} onChange={e => setF({ ...f, q: e.target.value })} placeholder="Find a title" aria-label="Find a title"
+              <input value={f.q} onChange={e => setF({ ...f, q: e.target.value })} placeholder="Find a title…" aria-label="Find a title"
                 className="field flex-1 bg-ink-2/70 backdrop-blur sm:max-w-xs" />
               <div className="flex rounded-full bg-ink-2/70 p-1 ring-1 ring-line" role="group" aria-label="Sort">
                 {(Object.keys(SORTS) as (keyof typeof SORTS)[]).map(k => (
