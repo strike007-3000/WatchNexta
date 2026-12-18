@@ -14,6 +14,7 @@ test('watchedNext steps within the season and jumps to a queued premiere only wh
   assert.deepEqual(watchedNext([2, 10, 10], [3, 1, '2026-12-20']), [3, 1])
   assert.deepEqual(watchedNext([2, 5, 8], [3, 1, '2026-12-20']), [2, 6, 8]) // mid-season: stay in S2
   assert.deepEqual(watchedNext([2, 5], [3, 1, '2026-12-20']), [3, 1]) // no count: TMDB says S3E1 is next
+  assert.deepEqual(watchedNext([1, 10, 10], [3, 1, '2026-12-15']), [2, 1]) // never skips S2
 })
 
 test('watchedLabel matches the Progress panel wording', () => {
@@ -94,4 +95,14 @@ test('sorts most overdue first, then by title; future episodes with nothing behi
   ]
   assert.deepEqual(inProgress(shows, m, now).map(x => x.show.id), ['tt5', 'tt2', 'tt7', 'tt3', 'tt1'])
   assert.deepEqual(inProgress(shows, m, now, 2).map(x => x.show.id), ['tt5', 'tt2'])
+})
+
+
+test('an unfinished earlier season is a backlog even when the next episode is a future premiere', () => {
+  const m: SeasonMap = { 1: info([3, 1, '2027-01-10']), 2: info([3, 1, '2026-12-15']) }
+  const out = inProgress([show(1, { progress: [2, 5, 10] }), show(2, { progress: [1, 10, 10] })], m, now)
+  assert.deepEqual(out.map(x => [x.show.id, x.label, x.next]), [
+    ['tt2', 'S1 E10 · S2 E1', [2, 1]], // S3 aired, S2 not watched: next is S2, no skipping
+    ['tt1', 'S2 E5 · 5 behind', [2, 6, 10]],
+  ])
 })
