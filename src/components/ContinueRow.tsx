@@ -12,7 +12,7 @@ export function ContinueRow({ items, onOpen, onWatched, onFocus }: { items: Cont
           <li key={x.show.id} className="w-36 shrink-0 snap-start sm:w-40">
             <button onClick={() => onOpen(x.show.id)} onMouseEnter={() => onFocus(x.show.id)} onFocus={() => onFocus(x.show.id)}
               className="group block w-full text-left" aria-label={`${x.show.title}, ${x.label}`}>
-              <div className="relative aspect-[2/3] overflow-hidden rounded-xl bg-paper/5 ring-1 ring-line transition-all duration-300 ease-out-quint group-hover:-translate-y-1.5 motion-reduce:group-hover:translate-y-0 group-hover:cue-glow group-focus-visible:cue-glow">
+              <div className="relative aspect-[2/3] overflow-hidden rounded-xl bg-paper/5 ring-1 ring-line transition-[translate,box-shadow] duration-300 ease-out-quint group-hover:-translate-y-1.5 motion-reduce:group-hover:translate-y-0 group-hover:cue-glow group-focus-visible:cue-glow">
                 {/* title placeholder shows while the poster loads, or when there is none */}
                 <div aria-hidden className="display flex h-full items-end bg-paper/5 p-3 text-lg">{x.show.title}</div>
                 {x.show.poster && <img src={x.show.poster} srcSet={srcSet(x.show.poster)} sizes="(min-width: 640px) 160px, 144px" alt="" loading={i < 6 ? 'eager' : 'lazy'} fetchPriority={i < 3 ? 'high' : undefined} decoding="async" className="absolute inset-0 h-full w-full object-cover" />}

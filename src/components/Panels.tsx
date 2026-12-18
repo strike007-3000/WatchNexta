@@ -10,7 +10,7 @@ import { ask, PRESETS, presetOf, type AiSettings } from '../services/aiRecommend
 export interface Settings { tmdbToken?: string; region: string; ai: AiSettings; services?: string[] }
 
 const Btn = ({ primary, ...p }: React.ButtonHTMLAttributes<HTMLButtonElement> & { primary?: boolean }) => (
-  <button {...p} className={`btn ${primary ? 'btn-main' : 'btn-2'} ${p.className ?? ''}`} />
+  <button type="button" {...p} className={`btn ${primary ? 'btn-main' : 'btn-2'} ${p.className ?? ''}`} />
 )
 const ADDON = / channel$| with ads$/i // store add-ons only; keeps "Channel 4"
 const Field = ({ label, hint, children }: { label: string; hint?: React.ReactNode; children: React.ReactNode }) => (
@@ -130,7 +130,7 @@ export function AddShow({ tmdb, region, owned, onAdd }: { tmdb: Tmdb | null; reg
   return (
     <div className="space-y-5 p-6 md:p-8">
       <h2 className="display pr-10 text-5xl">Add a show</h2>
-      <input ref={ref} value={q} onChange={e => setQ(e.target.value)} placeholder="Search by title" className={input} aria-label="Search shows" />
+      <input ref={ref} value={q} onChange={e => setQ(e.target.value)} placeholder="Search by title…" className={input} aria-label="Search shows" />
       <ul className="space-y-1">
         {hits.map(h => {
           const have = owned.has(h.key)
